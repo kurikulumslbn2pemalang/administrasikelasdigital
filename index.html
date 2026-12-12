@@ -668,7 +668,7 @@
                                 <button @click="exportRaporWord" class="bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold px-3 py-2 rounded-lg shadow transition">
                                     📝 Word
                                 </button>
-                                <button @click="raporViewMode = 'preview'; $nextTick(() => window.print())" class="bg-slate-700 hover:bg-slate-800 text-white text-sm font-bold px-3 py-2 rounded-lg shadow transition">
+                                <button @click="cetakRapor" class="bg-slate-700 hover:bg-slate-800 text-white text-sm font-bold px-3 py-2 rounded-lg shadow transition">
                                     🖨️ Cetak
                                 </button>
                             </div>
@@ -1957,43 +1957,86 @@
                     localStorage.setItem(this.getStorageKey('raporSekolah'), JSON.stringify(this.raporSekolah));
                     if (showAlert) alert('💾 Data Rapor berhasil disimpan!');
                 },
+                cetakRapor() {
+                    if (!this.currentRapor) return;
+                    this.raporViewMode = 'preview';
+                    this.$nextTick(() => {
+                        setTimeout(() => window.print(), 150);
+                    });
+                },
                 exportRaporExcel() {
                     if (!this.currentRapor) return;
                     const r = this.currentRapor;
                     const s = this.raporSekolah;
                     const semLabel = this.selectedSemesterRapor === '1' ? '1 (Ganjil)' : 'II (Genap)';
                     const rows = [
-                        ['LAPORAN HASIL BELAJAR (RAPOR)'],
-                        ['Nama Peserta Didik', r.identitas.nama, '', 'Kelas', s.kelas],
-                        ['NISN', r.identitas.nisn, '', 'Fase', s.fase],
-                        ['Nama Sekolah', s.namaSekolah, '', 'Semester', semLabel],
-                        ['Alamat Sekolah', s.alamat, '', 'Tahun Pelajaran', s.tahunPelajaran],
+                        ['LAPORAN HASIL BELAJAR (RAPOR)', '', '', ''],
+                        ['Nama Peserta Didik', ': ' + (r.identitas.nama || '-'), 'Kelas', ': ' + s.kelas],
+                        ['NISN', ': ' + (r.identitas.nisn || '-'), 'Fase', ': ' + s.fase],
+                        ['Nama Sekolah', ': ' + s.namaSekolah, 'Semester', ': ' + semLabel],
+                        ['Alamat Sekolah', ': ' + s.alamat, 'Tahun Pelajaran', ': ' + s.tahunPelajaran],
                         [],
                         ['No', 'Mata Pelajaran', 'Nilai Akhir', 'Capaian Kompetensi']
                     ];
+                    const merges = [
+                        { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }
+                    ];
                     r.mapel.forEach((m, i) => {
-                        rows.push([i + 1, m.nama, m.nilai || '-', m.capaian1 || '']);
-                        rows.push(['', '', '', m.capaian2 || '']);
+                        const rowIdx = rows.length;
+                        rows.push([i + 1, m.nama, m.nilai || '-', m.capaian1 || '-']);
+                        rows.push(['', '', '', m.capaian2 || '-']);
+                        merges.push({ s: { r: rowIdx, c: 0 }, e: { r: rowIdx + 1, c: 0 } });
+                        merges.push({ s: { r: rowIdx, c: 1 }, e: { r: rowIdx + 1, c: 1 } });
+                        merges.push({ s: { r: rowIdx, c: 2 }, e: { r: rowIdx + 1, c: 2 } });
                     });
                     rows.push([]);
-                    rows.push(['Kokurikuler']);
-                    rows.push([r.kokurikuler || '-']);
+                    const kokuHeaderIdx = rows.length;
+                    rows.push(['Kokurikuler', '', '', '']);
+                    merges.push({ s: { r: kokuHeaderIdx, c: 0 }, e: { r: kokuHeaderIdx, c: 3 } });
+                    const kokuBodyIdx = rows.length;
+                    rows.push([r.kokurikuler || '-', '', '', '']);
+                    merges.push({ s: { r: kokuBodyIdx, c: 0 }, e: { r: kokuBodyIdx, c: 3 } });
                     rows.push([]);
-                    rows.push(['No', 'Ekstrakurikuler', 'Keterangan']);
+                    const eksHeaderIdx = rows.length;
+                    rows.push(['No', 'Ekstrakurikuler', 'Keterangan', '']);
+                    merges.push({ s: { r: eksHeaderIdx, c: 2 }, e: { r: eksHeaderIdx, c: 3 } });
                     r.ekstrakurikuler.forEach((e, i) => {
-                        rows.push([i === 0 ? 1 : '', e.nama, e.keterangan]);
+                        const idx = rows.length;
+                        rows.push([i === 0 ? 1 : '', e.nama || '', e.keterangan || '', '']);
+                        merges.push({ s: { r: idx, c: 2 }, e: { r: idx, c: 3 } });
                     });
                     rows.push([]);
-                    rows.push(['Ketidakhadiran']);
-                    rows.push(['Sakit', `${r.ketidakhadiran.sakit} hari`]);
-                    rows.push(['Ijin', `${r.ketidakhadiran.ijin} hari`]);
-                    rows.push(['Tanpa Keterangan', `${r.ketidakhadiran.alpha} hari`]);
+                    const absHeaderIdx = rows.length;
+                    rows.push(['Ketidakhadiran', '', '', '']);
+                    merges.push({ s: { r: absHeaderIdx, c: 0 }, e: { r: absHeaderIdx, c: 1 } });
+                    rows.push(['Sakit', `: ${r.ketidakhadiran.sakit} hari`]);
+                    rows.push(['Ijin', `: ${r.ketidakhadiran.ijin} hari`]);
+                    rows.push(['Tanpa Keterangan', `: ${r.ketidakhadiran.alpha} hari`]);
                     if (this.selectedSemesterRapor === '2') {
                         rows.push([]);
                         rows.push(['Keputusan :', r.keputusan]);
                     }
+                    rows.push([]);
+                    rows.push(['', '', '', s.tempatTanggalRapor]);
+                    rows.push(['Orang Tua', '', 'Wali Kelas', '']);
+                    rows.push([]);
+                    rows.push([]);
+                    rows.push(['................................................', '', s.waliKelas, '']);
+                    rows.push(['', '', 'NIP. ' + s.nipWaliKelas, '']);
+                    rows.push([]);
+                    rows.push(['', 'Mengetahui, Kepala Sekolah', '', '']);
+                    rows.push([]);
+                    rows.push(['', s.kepalaSekolah, '', '']);
+                    rows.push(['', 'NIP. ' + s.nipKepalaSekolah, '', '']);
 
                     const ws = XLSX.utils.aoa_to_sheet(rows);
+                    ws['!merges'] = merges;
+                    ws['!cols'] = [
+                        { wch: 6 },
+                        { wch: 36 },
+                        { wch: 16 },
+                        { wch: 68 }
+                    ];
                     const wb = XLSX.utils.book_new();
                     XLSX.utils.book_append_sheet(wb, ws, 'Rapor');
                     const fileName = `Rapor_${(r.identitas.nama || 'Siswa').replace(/\s+/g, '_')}.xlsx`;
@@ -2004,127 +2047,142 @@
                     const r = this.currentRapor;
                     const s = this.raporSekolah;
                     const semLabel = this.selectedSemesterRapor === '1' ? '1 (Ganjil)' : 'II (Genap)';
+                    const kepalaLabel = this.selectedSemesterRapor === '1' ? 'Plt.Kepala Sekolah' : 'Kepala Sekolah';
+                    const kepalaNama = this.selectedSemesterRapor === '1' ? s.pltKepalaSekolah : s.kepalaSekolah;
+                    const kepalaNip = this.selectedSemesterRapor === '1' ? s.nipPltKepalaSekolah : s.nipKepalaSekolah;
                     const keputusanHtml = this.selectedSemesterRapor === '2'
-                        ? `<p><b>Keputusan :</b><br>Berdasarkan pencapaian seluruh kompetensi, peserta didik dinyatakan :<br><b>${r.keputusan}</b><br><i>*) Coret yang tidak perlu</i></p><br>`
+                        ? `<p style="margin-top:10px;font-size:10.5pt;"><b>Keputusan :</b><br>Berdasarkan pencapaian seluruh kompetensi, peserta didik dinyatakan :<br><b>${r.keputusan}</b><br><i>*) Coret yang tidak perlu</i></p>`
                         : '';
                     const mapelRows = r.mapel.map((m, i) => `
                         <tr>
-                            <td rowspan="2" style="text-align:center;border:1px solid #000;padding:4px;">${i + 1}</td>
-                            <td rowspan="2" style="border:1px solid #000;padding:4px;">${m.nama}</td>
-                            <td rowspan="2" style="text-align:center;border:1px solid #000;padding:4px;font-weight:bold;">${m.nilai || '-'}</td>
-                            <td style="border:1px solid #000;padding:4px;">${m.capaian1 || ''}</td>
+                            <td rowspan="2" style="width:28pt;text-align:center;vertical-align:middle;border:1px solid #000;padding:4pt;">${i + 1}</td>
+                            <td rowspan="2" style="width:155pt;vertical-align:middle;border:1px solid #000;padding:4pt;">${m.nama}</td>
+                            <td rowspan="2" style="width:48pt;text-align:center;vertical-align:middle;border:1px solid #000;padding:4pt;font-weight:bold;">${m.nilai || '-'}</td>
+                            <td style="border:1px solid #000;padding:4pt;vertical-align:top;">${m.capaian1 || ''}</td>
                         </tr>
                         <tr>
-                            <td style="border:1px solid #000;padding:4px;">${m.capaian2 || ''}</td>
+                            <td style="border:1px solid #000;padding:4pt;vertical-align:top;">${m.capaian2 || ''}</td>
                         </tr>
                     `).join('');
 
                     const ekskulRows = r.ekstrakurikuler.map((e, i) => `
                         <tr>
-                            <td style="text-align:center;border:1px solid #000;padding:4px;">${i === 0 ? 1 : ''}</td>
-                            <td style="border:1px solid #000;padding:4px;">${e.nama || ''}</td>
-                            <td style="border:1px solid #000;padding:4px;">${e.keterangan || ''}</td>
+                            <td style="width:28pt;text-align:center;border:1px solid #000;padding:4pt;">${i === 0 ? 1 : ''}</td>
+                            <td style="width:155pt;border:1px solid #000;padding:4pt;">${e.nama || ''}</td>
+                            <td style="border:1px solid #000;padding:4pt;">${e.keterangan || ''}</td>
                         </tr>
                     `).join('');
 
                     const html = `
                         <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
                         <head><meta charset="utf-8"><title>Rapor ${r.identitas.nama}</title>
-                        <style>body{font-family:'Times New Roman',serif;font-size:11pt;} table{border-collapse:collapse;width:100%;} .page-break{page-break-before:always;}</style>
-                        </head><body>
-                        <div style="text-align:center;padding:40px 20px;">
-                            <h2>RAPOR<br>PESERTA DIDIK<br>SEKOLAH LUAR BIASA<br>JENJANG SMPLB</h2>
-                            <br><br>
-                            <p><b>Nama Peserta Didik :</b></p>
-                            <div style="border:2px solid #000;padding:8px;width:300px;margin:0 auto;font-weight:bold;">${r.identitas.nama}</div>
-                            <br>
-                            <p><b>NISN/NIS</b></p>
-                            <div style="border:2px solid #000;padding:8px;width:300px;margin:0 auto;font-weight:bold;">${r.identitas.nisnNis}</div>
+                        <style>
+                            @page Section1 { size: 21cm 29.7cm; margin: 1.5cm 1.5cm 1.5cm 1.5cm; mso-page-orientation: portrait; }
+                            div.Section1 { page: Section1; }
+                            body { font-family: 'Times New Roman', serif; font-size: 11pt; color: #000; }
+                            table { border-collapse: collapse; width: 100%; }
+                            .page-break { page-break-before: always; }
+                        </style>
+                        </head><body><div class="Section1">
+                        <div style="text-align:center;padding:35pt 20pt;border:2pt solid #000;">
+                            <h2 style="font-size:16pt;line-height:1.5;margin-top:40pt;">RAPOR<br>PESERTA DIDIK<br>SEKOLAH LUAR BIASA<br>JENJANG SMPLB</h2>
                             <br><br><br>
-                            <h3>DINAS PENDIDIKAN DAN KEBUDAYAAN<br>PROVINSI JAWA TENGAH</h3>
+                            <p style="font-size:11pt;margin-bottom:4pt;"><b>Nama Peserta Didik :</b></p>
+                            <table style="width:260pt;margin:0 auto;"><tr><td style="border:1.5pt solid #000;padding:8pt;text-align:center;font-weight:bold;font-size:12pt;text-transform:uppercase;">${r.identitas.nama || '-'}</td></tr></table>
+                            <br>
+                            <p style="font-size:11pt;margin-bottom:4pt;"><b>NISN/NIS</b></p>
+                            <table style="width:260pt;margin:0 auto;"><tr><td style="border:1.5pt solid #000;padding:8pt;text-align:center;font-weight:bold;font-size:12pt;">${r.identitas.nisnNis || '-'}</td></tr></table>
+                            <br><br><br><br>
+                            <h3 style="font-size:13pt;line-height:1.5;">DINAS PENDIDIKAN DAN KEBUDAYAAN<br>PROVINSI JAWA TENGAH</h3>
                         </div>
                         <div class="page-break">
-                            <h3 style="text-align:center;">RAPOR PESERTA DIDIK SEKOLAH LUAR BIASA JENJANG SMPLB</h3>
-                            <table>
-                                <tr><td width="180">Nama Sekolah</td><td>: ${s.namaSekolah}</td></tr>
-                                <tr><td>NSS</td><td>: ${s.nss}</td></tr>
-                                <tr><td>NPSN</td><td>: ${s.npsn}</td></tr>
-                                <tr><td>Alamat Sekolah</td><td>: ${s.alamat}<br>&nbsp;&nbsp;${s.kodePos}</td></tr>
-                                <tr><td>Kelurahan/ Desa</td><td>: ${s.kelurahan}</td></tr>
-                                <tr><td>Kecamatan</td><td>: ${s.kecamatan}</td></tr>
-                                <tr><td>Kabupaten/ Kota</td><td>: ${s.kabupaten}</td></tr>
-                                <tr><td>Provinsi</td><td>: ${s.provinsi}</td></tr>
-                                <tr><td>Website</td><td>: ${s.website}</td></tr>
-                                <tr><td>E-mail</td><td>: ${s.email}</td></tr>
+                            <p style="text-align:center;font-weight:bold;font-size:12pt;line-height:1.4;margin-bottom:14pt;">RAPOR<br>PESERTA DIDIK<br>SEKOLAH LUAR BIASA<br>JENJANG SMPLB</p>
+                            <table style="font-size:10.5pt;margin-bottom:16pt;">
+                                <tr><td style="width:130pt;padding:2pt 0;">Nama Sekolah</td><td style="width:10pt;">:</td><td>${s.namaSekolah}</td></tr>
+                                <tr><td style="padding:2pt 0;">NSS</td><td>:</td><td>${s.nss}</td></tr>
+                                <tr><td style="padding:2pt 0;">NPSN</td><td>:</td><td>${s.npsn}</td></tr>
+                                <tr><td style="padding:2pt 0;vertical-align:top;">Alamat Sekolah</td><td style="vertical-align:top;">:</td><td>${s.alamat}<br>${s.kodePos}</td></tr>
+                                <tr><td style="padding:2pt 0;">Kelurahan/ Desa</td><td>:</td><td>${s.kelurahan}</td></tr>
+                                <tr><td style="padding:2pt 0;">Kecamatan</td><td>:</td><td>${s.kecamatan}</td></tr>
+                                <tr><td style="padding:2pt 0;">Kabupaten/ Kota</td><td>:</td><td>${s.kabupaten}</td></tr>
+                                <tr><td style="padding:2pt 0;">Provinsi</td><td>:</td><td>${s.provinsi}</td></tr>
+                                <tr><td style="padding:2pt 0;">Website</td><td>:</td><td>${s.website}</td></tr>
+                                <tr><td style="padding:2pt 0;">E-mail</td><td>:</td><td>${s.email}</td></tr>
                             </table>
-                            <h3 style="text-align:center;">IDENTITAS PESERTA DIDIK</h3>
-                            <table>
-                                <tr><td width="200">Nama Peserta Didik</td><td>: ${r.identitas.nama}</td></tr>
-                                <tr><td>NISN/NIS</td><td>: ${r.identitas.nisnNis}</td></tr>
-                                <tr><td>Tempat, Tanggal Lahir</td><td>: ${r.identitas.ttl}</td></tr>
-                                <tr><td>Jenis Kelamin</td><td>: ${r.identitas.jk}</td></tr>
-                                <tr><td>Agama</td><td>: ${r.identitas.agama}</td></tr>
-                                <tr><td>Pendidikan sebelumnya</td><td>: ${r.identitas.pendidikanSebelumnya}</td></tr>
-                                <tr><td>Alamat Peserta Didik</td><td>: ${r.identitas.alamat}</td></tr>
-                                <tr><td colspan="2"><b>Nama Orang Tua</b></td></tr>
-                                <tr><td>&nbsp;&nbsp;Ayah</td><td>: ${r.identitas.namaAyah}</td></tr>
-                                <tr><td>&nbsp;&nbsp;Ibu</td><td>: ${r.identitas.namaIbu}</td></tr>
-                                <tr><td colspan="2"><b>Pekerjaan Orang Tua</b></td></tr>
-                                <tr><td>&nbsp;&nbsp;Ayah</td><td>: ${r.identitas.pekerjaanAyah}</td></tr>
-                                <tr><td>&nbsp;&nbsp;Ibu</td><td>: ${r.identitas.pekerjaanIbu}</td></tr>
-                                <tr><td colspan="2"><b>Wali Peserta Didik</b></td></tr>
-                                <tr><td>&nbsp;&nbsp;Nama</td><td>: ${r.identitas.namaWali}</td></tr>
-                                <tr><td>&nbsp;&nbsp;Pekerjaan</td><td>: ${r.identitas.pekerjaanWali}</td></tr>
-                                <tr><td>&nbsp;&nbsp;Alamat</td><td>: ${r.identitas.alamatWali}</td></tr>
-                                <tr><td>Tanggal awal masuk</td><td>: ${s.tanggalAwalMasuk}</td></tr>
+                            <p style="text-align:center;font-weight:bold;font-size:11.5pt;margin-bottom:10pt;">IDENTITAS PESERTA DIDIK</p>
+                            <table style="font-size:10.5pt;">
+                                <tr><td style="width:150pt;padding:2pt 0;">Nama Peserta Didik</td><td style="width:10pt;">:</td><td>${r.identitas.nama}</td></tr>
+                                <tr><td style="padding:2pt 0;">NISN/NIS</td><td>:</td><td>${r.identitas.nisnNis}</td></tr>
+                                <tr><td style="padding:2pt 0;">Tempat, Tanggal Lahir</td><td>:</td><td>${r.identitas.ttl}</td></tr>
+                                <tr><td style="padding:2pt 0;">Jenis Kelamin</td><td>:</td><td>${r.identitas.jk}</td></tr>
+                                <tr><td style="padding:2pt 0;">Agama</td><td>:</td><td>${r.identitas.agama}</td></tr>
+                                <tr><td style="padding:2pt 0;">Pendidikan sebelumnya</td><td>:</td><td>${r.identitas.pendidikanSebelumnya}</td></tr>
+                                <tr><td style="padding:2pt 0;">Alamat Peserta Didik</td><td>:</td><td>${r.identitas.alamat}</td></tr>
+                                <tr><td colspan="3" style="padding:3pt 0;font-weight:bold;">Nama Orang Tua</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Ayah</td><td>:</td><td>${r.identitas.namaAyah}</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Ibu</td><td>:</td><td>${r.identitas.namaIbu}</td></tr>
+                                <tr><td colspan="3" style="padding:3pt 0;font-weight:bold;">Pekerjaan Orang Tua</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Ayah</td><td>:</td><td>${r.identitas.pekerjaanAyah}</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Ibu</td><td>:</td><td>${r.identitas.pekerjaanIbu}</td></tr>
+                                <tr><td colspan="3" style="padding:3pt 0;font-weight:bold;">Alamat Orang Tua</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Jalan</td><td>:</td><td>${r.identitas.alamatOrtuJalan}</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Kelurahan/ Desa</td><td>:</td><td>${r.identitas.alamatOrtuKel}</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Kecamatan</td><td>:</td><td>${r.identitas.alamatOrtuKec}</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Kabupaten/ Kota</td><td>:</td><td>${r.identitas.alamatOrtuKab}</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Provinsi</td><td>:</td><td>${r.identitas.alamatOrtuProv}</td></tr>
+                                <tr><td colspan="3" style="padding:3pt 0;font-weight:bold;">Wali Peserta Didik</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Nama</td><td>:</td><td>${r.identitas.namaWali}</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Pekerjaan</td><td>:</td><td>${r.identitas.pekerjaanWali}</td></tr>
+                                <tr><td style="padding:2pt 0 2pt 14pt;">Alamat</td><td>:</td><td>${r.identitas.alamatWali}</td></tr>
+                                <tr><td style="padding:4pt 0;">Tanggal awal masuk</td><td>:</td><td>${s.tanggalAwalMasuk}</td></tr>
                             </table>
-                            <br><div style="text-align:right;">${s.tempatTanggalIdentitas}<br>Plt.Kepala Sekolah<br><br><br><u><b>${s.pltKepalaSekolah}</b></u><br>NIP. ${s.nipPltKepalaSekolah}</div>
+                            <table style="margin-top:18pt;font-size:10.5pt;"><tr><td style="width:55%;"></td><td>${s.tempatTanggalIdentitas}<br>Plt.Kepala Sekolah<br><br><br><br><u><b>${s.pltKepalaSekolah}</b></u><br>NIP. ${s.nipPltKepalaSekolah}</td></tr></table>
                         </div>
                         <div class="page-break">
-                            <h3 style="text-align:center;">LAPORAN HASIL BELAJAR<br>(RAPOR)</h3>
-                            <table>
-                                <tr><td>Nama Peserta Didik</td><td>: ${r.identitas.nama}</td><td>Kelas</td><td>: ${s.kelas}</td></tr>
-                                <tr><td>NISN</td><td>: ${r.identitas.nisn}</td><td>Fase</td><td>: ${s.fase}</td></tr>
-                                <tr><td>Nama Sekolah</td><td>: ${s.namaSekolah}</td><td>Semester</td><td>: ${semLabel}</td></tr>
-                                <tr><td>Alamat Sekolah</td><td>: ${s.alamat}</td><td>Tahun Pelajaran</td><td>: ${s.tahunPelajaran}</td></tr>
-                            </table><br>
-                            <table>
+                            <p style="text-align:center;font-weight:bold;font-size:12pt;margin-bottom:10pt;">LAPORAN HASIL BELAJAR<br>(RAPOR)</p>
+                            <table style="font-size:10pt;margin-bottom:10pt;">
+                                <tr><td style="width:110pt;">Nama Peserta Didik</td><td style="width:8pt;">:</td><td style="width:175pt;">${r.identitas.nama}</td><td style="width:90pt;">Kelas</td><td style="width:8pt;">:</td><td>${s.kelas}</td></tr>
+                                <tr><td>NISN</td><td>:</td><td>${r.identitas.nisn}</td><td>Fase</td><td>:</td><td>${s.fase}</td></tr>
+                                <tr><td>Nama Sekolah</td><td>:</td><td>${s.namaSekolah}</td><td>Semester</td><td>:</td><td>${semLabel}</td></tr>
+                                <tr><td>Alamat Sekolah</td><td>:</td><td>${s.alamat}</td><td>Tahun Pelajaran</td><td>:</td><td>${s.tahunPelajaran}</td></tr>
+                            </table>
+                            <table style="font-size:9.5pt;margin-bottom:10pt;">
                                 <thead><tr style="background:#f1f5f9;">
-                                    <th style="border:1px solid #000;padding:4px;">No</th>
-                                    <th style="border:1px solid #000;padding:4px;">Mata Pelajaran</th>
-                                    <th style="border:1px solid #000;padding:4px;">Nilai Akhir</th>
-                                    <th style="border:1px solid #000;padding:4px;">Capaian Kompetensi</th>
+                                    <th style="border:1px solid #000;padding:4pt;text-align:center;">No</th>
+                                    <th style="border:1px solid #000;padding:4pt;text-align:center;">Mata Pelajaran</th>
+                                    <th style="border:1px solid #000;padding:4pt;text-align:center;">Nilai Akhir</th>
+                                    <th style="border:1px solid #000;padding:4pt;text-align:center;">Capaian Kompetensi</th>
                                 </tr></thead>
                                 <tbody>${mapelRows}</tbody>
-                            </table><br>
-                            <table>
-                                <tr><td style="border:1px solid #000;padding:4px;font-weight:bold;background:#f1f5f9;">Kokurikuler</td></tr>
-                                <tr><td style="border:1px solid #000;padding:4px;">${r.kokurikuler || '-'}</td></tr>
-                            </table><br>
-                            <table>
+                            </table>
+                            <table style="font-size:9.5pt;margin-bottom:10pt;">
+                                <tr><td style="border:1px solid #000;padding:4pt;font-weight:bold;background:#f1f5f9;">Kokurikuler</td></tr>
+                                <tr><td style="border:1px solid #000;padding:4pt;">${r.kokurikuler || '-'}</td></tr>
+                            </table>
+                            <table style="font-size:9.5pt;margin-bottom:10pt;">
                                 <thead><tr style="background:#f1f5f9;">
-                                    <th style="border:1px solid #000;padding:4px;">No</th>
-                                    <th style="border:1px solid #000;padding:4px;">Ekstrakurikuler</th>
-                                    <th style="border:1px solid #000;padding:4px;">Keterangan</th>
+                                    <th style="border:1px solid #000;padding:4pt;text-align:center;">No</th>
+                                    <th style="border:1px solid #000;padding:4pt;text-align:center;">Ekstrakurikuler</th>
+                                    <th style="border:1px solid #000;padding:4pt;text-align:center;">Keterangan</th>
                                 </tr></thead>
                                 <tbody>${ekskulRows}</tbody>
-                            </table><br>
-                            <table style="width:280px;">
-                                <tr><td colspan="2" style="border:1px solid #000;padding:4px;font-weight:bold;background:#f1f5f9;">Ketidakhadiran</td></tr>
-                                <tr><td style="border:1px solid #000;padding:4px;">Sakit</td><td style="border:1px solid #000;padding:4px;">: ${r.ketidakhadiran.sakit} hari</td></tr>
-                                <tr><td style="border:1px solid #000;padding:4px;">Ijin</td><td style="border:1px solid #000;padding:4px;">: ${r.ketidakhadiran.ijin} hari</td></tr>
-                                <tr><td style="border:1px solid #000;padding:4px;">Tanpa Keterangan</td><td style="border:1px solid #000;padding:4px;">: ${r.ketidakhadiran.alpha} hari</td></tr>
-                            </table><br>
+                            </table>
+                            <table style="width:220pt;font-size:9.5pt;margin-bottom:10pt;">
+                                <tr><td colspan="2" style="border:1px solid #000;padding:4pt;font-weight:bold;background:#f1f5f9;">Ketidakhadiran</td></tr>
+                                <tr><td style="border:1px solid #000;padding:4pt;width:120pt;">Sakit</td><td style="border:1px solid #000;padding:4pt;">: ${r.ketidakhadiran.sakit} hari</td></tr>
+                                <tr><td style="border:1px solid #000;padding:4pt;">Ijin</td><td style="border:1px solid #000;padding:4pt;">: ${r.ketidakhadiran.ijin} hari</td></tr>
+                                <tr><td style="border:1px solid #000;padding:4pt;">Tanpa Keterangan</td><td style="border:1px solid #000;padding:4pt;">: ${r.ketidakhadiran.alpha} hari</td></tr>
+                            </table>
                             ${keputusanHtml}
-                            <table>
+                            <table style="margin-top:16pt;font-size:10pt;">
                                 <tr>
-                                    <td width="50%">Orang Tua<br><br><br><br>................................................</td>
-                                    <td width="50%">${s.tempatTanggalRapor}<br>Wali Kelas<br><br><br><br><u><b>${s.waliKelas}</b></u><br>NIP. ${s.nipWaliKelas}</td>
+                                    <td style="width:55%;vertical-align:top;">Orang Tua<br><br><br><br>................................................</td>
+                                    <td style="width:45%;vertical-align:top;">${s.tempatTanggalRapor}<br>Wali Kelas<br><br><br><br><u><b>${s.waliKelas}</b></u><br>NIP. ${s.nipWaliKelas}</td>
                                 </tr>
                             </table>
-                            <div style="text-align:center;margin-top:20px;">Mengetahui<br>Kepala Sekolah<br><br><br><br><u><b>${s.kepalaSekolah}</b></u><br>NIP. ${s.nipKepalaSekolah}</div>
+                            <div style="text-align:center;margin-top:16pt;font-size:10pt;">Mengetahui<br>${kepalaLabel}<br><br><br><br><u><b>${kepalaNama}</b></u><br>NIP. ${kepalaNip}</div>
                         </div>
-                        </body></html>`;
+                        </div></body></html>`;
 
                     const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
                     const url = URL.createObjectURL(blob);
