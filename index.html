@@ -177,6 +177,9 @@
                 <button @click="activeTab = 'input_nilai'" :class="activeTab === 'input_nilai' ? 'bg-indigo-600 text-white font-bold shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="py-2.5 px-4 rounded-lg transition text-sm flex-grow md:flex-grow-0 text-center">
                     📝 Nilai
                 </button>
+                <button @click="activeTab = 'rapor'" :class="activeTab === 'rapor' ? 'bg-indigo-600 text-white font-bold shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="py-2.5 px-4 rounded-lg transition text-sm flex-grow md:flex-grow-0 text-center">
+                    📄 Rapor
+                </button>
                 <button @click="activeTab = 'data_siswa'" :class="activeTab === 'data_siswa' ? 'bg-indigo-600 text-white font-bold shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="py-2.5 px-4 rounded-lg transition text-sm flex-grow md:flex-grow-0 text-center">
                     👨‍🎓 Data Siswa
                 </button>
@@ -631,6 +634,397 @@
                     </div>
                 </div>
 
+                <!-- TAB RAPOR -->
+                <div v-if="activeTab === 'rapor'" class="space-y-6">
+                    <!-- Toolbar Rapor -->
+                    <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-200 print:hidden">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div>
+                                <h2 class="text-xl font-bold text-indigo-950">📄 Rapor Peserta Didik (SLB - SMPLB)</h2>
+                                <p class="text-xs text-indigo-700">Isi data pada Form Input, lalu klik <strong>Preview Rapor</strong> sebelum mengunduh atau mencetak.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select v-model="selectedSiswaRaporId" class="border border-indigo-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold text-slate-700">
+                                    <option value="">-- Pilih Siswa --</option>
+                                    <option v-for="s in muridData" :key="s.id" :value="s.id">{{ s.nama }} ({{ s.nisn || s.nis || '-' }})</option>
+                                </select>
+                                <select v-model="selectedSemesterRapor" class="border border-indigo-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold text-slate-700">
+                                    <option value="1">Semester 1 (Ganjil)</option>
+                                    <option value="2">Semester 2 (Genap)</option>
+                                </select>
+                                <div class="inline-flex rounded-lg border border-indigo-300 bg-white p-0.5">
+                                    <button @click="raporViewMode = 'input'" :class="raporViewMode === 'input' ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'" class="px-3 py-1.5 rounded-md text-xs font-bold transition">✏️ Form Input</button>
+                                    <button @click="raporViewMode = 'preview'" :class="raporViewMode === 'preview' ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'" class="px-3 py-1.5 rounded-md text-xs font-bold transition">👁️ Preview Rapor</button>
+                                </div>
+                                <button @click="sinkronRaporSiswa" class="bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold px-3 py-2 rounded-lg shadow transition">
+                                    🔄 Sinkronkan
+                                </button>
+                                <button @click="simpanRapor" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-3 py-2 rounded-lg shadow transition">
+                                    💾 Simpan
+                                </button>
+                                <button @click="exportRaporExcel" class="bg-green-700 hover:bg-green-800 text-white text-sm font-bold px-3 py-2 rounded-lg shadow transition">
+                                    📊 Excel
+                                </button>
+                                <button @click="exportRaporWord" class="bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold px-3 py-2 rounded-lg shadow transition">
+                                    📝 Word
+                                </button>
+                                <button @click="raporViewMode = 'preview'; $nextTick(() => window.print())" class="bg-slate-700 hover:bg-slate-800 text-white text-sm font-bold px-3 py-2 rounded-lg shadow transition">
+                                    🖨️ Cetak
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="!selectedSiswaRaporId" class="p-10 text-center border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 text-slate-500">
+                        <p class="font-semibold text-base">Pilih nama siswa terlebih dahulu di atas untuk menampilkan &amp; mengedit Rapor.</p>
+                        <p class="text-xs mt-1">Jika daftar siswa masih kosong, tambahkan siswa di tab <strong>Data Siswa</strong>.</p>
+                    </div>
+
+                    <!-- MODE INPUT: FORM PROFESIONAL PER KOLOM -->
+                    <div v-else-if="raporViewMode === 'input'" class="space-y-6">
+                        <!-- 1. Identitas Peserta Didik -->
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                            <h3 class="font-bold text-slate-800 text-base mb-4 border-b pb-2">1. Identitas Peserta Didik &amp; Orang Tua</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Peserta Didik</label><input type="text" v-model="currentRapor.identitas.nama" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">NISN / NIS</label><input type="text" v-model="currentRapor.identitas.nisnNis" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Tempat, Tanggal Lahir</label><input type="text" v-model="currentRapor.identitas.ttl" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Pemalang, 16 April 2012"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Kelamin</label><select v-model="currentRapor.identitas.jk" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="">-- Pilih --</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Agama</label><input type="text" v-model="currentRapor.identitas.agama" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Pendidikan Sebelumnya</label><input type="text" v-model="currentRapor.identitas.pendidikanSebelumnya" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div class="md:col-span-3"><label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Peserta Didik</label><input type="text" v-model="currentRapor.identitas.alamat" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Ayah</label><input type="text" v-model="currentRapor.identitas.namaAyah" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Pekerjaan Ayah</label><input type="text" v-model="currentRapor.identitas.pekerjaanAyah" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Ibu</label><input type="text" v-model="currentRapor.identitas.namaIbu" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Pekerjaan Ibu</label><input type="text" v-model="currentRapor.identitas.pekerjaanIbu" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Ortu (Jalan)</label><input type="text" v-model="currentRapor.identitas.alamatOrtuJalan" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kelurahan / Desa</label><input type="text" v-model="currentRapor.identitas.alamatOrtuKel" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kecamatan</label><input type="text" v-model="currentRapor.identitas.alamatOrtuKec" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kabupaten / Kota</label><input type="text" v-model="currentRapor.identitas.alamatOrtuKab" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Provinsi</label><input type="text" v-model="currentRapor.identitas.alamatOrtuProv" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+                            </div>
+                        </div>
+
+                        <!-- 2. Nilai & Capaian Kompetensi per Mata Pelajaran -->
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                            <h3 class="font-bold text-slate-800 text-base mb-4 border-b pb-2">2. Nilai Akhir &amp; Capaian Kompetensi ({{ selectedSemesterRapor === '1' ? 'Semester 1 / Ganjil' : 'Semester 2 / Genap' }})</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full border-collapse border border-slate-300 text-sm">
+                                    <thead>
+                                        <tr class="bg-slate-100 text-left">
+                                            <th class="border border-slate-300 p-2 w-10 text-center">No</th>
+                                            <th class="border border-slate-300 p-2 w-56">Mata Pelajaran</th>
+                                            <th class="border border-slate-300 p-2 w-24 text-center">Nilai Akhir</th>
+                                            <th class="border border-slate-300 p-2">Capaian Kompetensi (Baris 1 &amp; Baris 2)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(item, idx) in currentRapor.mapel" :key="idx" class="hover:bg-slate-50">
+                                            <td class="border border-slate-300 p-2 text-center font-semibold">{{ idx + 1 }}</td>
+                                            <td class="border border-slate-300 p-2 font-medium">{{ item.nama }}</td>
+                                            <td class="border border-slate-300 p-2 text-center">
+                                                <input type="number" min="0" max="100" v-model="item.nilai" class="w-20 border border-slate-300 rounded-lg px-2 py-1.5 text-center font-bold" placeholder="-">
+                                            </td>
+                                            <td class="border border-slate-300 p-2 space-y-2">
+                                                <textarea v-model="item.capaian1" rows="2" class="w-full border border-slate-300 rounded-lg p-2 text-xs" placeholder="Capaian kompetensi 1 (sudah dikuasai)..."></textarea>
+                                                <textarea v-model="item.capaian2" rows="2" class="w-full border border-slate-300 rounded-lg p-2 text-xs" placeholder="Capaian kompetensi 2 (perlu bimbingan)..."></textarea>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 3. Kokurikuler, Ekstrakurikuler, Ketidakhadiran & Keputusan -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+                                <h3 class="font-bold text-slate-800 text-base border-b pb-2">3. Kokurikuler &amp; Ekstrakurikuler</h3>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Kokurikuler</label>
+                                    <textarea v-model="currentRapor.kokurikuler" rows="3" class="w-full border border-slate-300 rounded-lg p-2 text-sm" placeholder="Deskripsi kokurikuler..."></textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ekstrakurikuler</label>
+                                    <div v-for="(ekskul, idx) in currentRapor.ekstrakurikuler" :key="idx" class="grid grid-cols-3 gap-2 mb-2">
+                                        <input type="text" v-model="ekskul.nama" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm" placeholder="Nama Ekskul">
+                                        <input type="text" v-model="ekskul.keterangan" class="col-span-2 border border-slate-300 rounded-lg px-2 py-1.5 text-sm" placeholder="Keterangan">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+                                <h3 class="font-bold text-slate-800 text-base border-b pb-2">4. Ketidakhadiran, Keputusan &amp; Tanda Tangan</h3>
+                                <div class="grid grid-cols-3 gap-3">
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Sakit (hari)</label><input type="text" v-model="currentRapor.ketidakhadiran.sakit" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-center"></div>
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Ijin (hari)</label><input type="text" v-model="currentRapor.ketidakhadiran.ijin" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-center"></div>
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Tanpa Ket.</label><input type="text" v-model="currentRapor.ketidakhadiran.alpha" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-center"></div>
+                                </div>
+                                <div v-if="selectedSemesterRapor === '2'">
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Keputusan (Khusus Semester 2)</label>
+                                    <input type="text" v-model="currentRapor.keputusan" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold">
+                                </div>
+                                <div class="grid grid-cols-2 gap-3 pt-2 border-t">
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kelas</label><input type="text" v-model="raporSekolah.kelas" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></div>
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Fase</label><input type="text" v-model="raporSekolah.fase" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></div>
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Tahun Pelajaran</label><input type="text" v-model="raporSekolah.tahunPelajaran" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></div>
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Tempat, Tgl Rapor</label><input type="text" v-model="raporSekolah.tempatTanggalRapor" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></div>
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Wali Kelas</label><input type="text" v-model="raporSekolah.waliKelas" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></div>
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">NIP Wali Kelas</label><input type="text" v-model="raporSekolah.nipWaliKelas" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></div>
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kepala Sekolah</label><input type="text" v-model="raporSekolah.kepalaSekolah" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></div>
+                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">NIP Kepala Sekolah</label><input type="text" v-model="raporSekolah.nipKepalaSekolah" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-3">
+                            <button @click="simpanRapor(); raporViewMode = 'preview'" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg shadow-md transition">
+                                👁️ Simpan &amp; Lihat Preview Rapor
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- MODE PREVIEW: DOKUMEN RAPOR -->
+                    <div v-else id="rapor-printable" class="space-y-8 text-black font-serif">
+                        <!-- HALAMAN 1: COVER -->
+                        <div class="bg-white border-2 border-slate-800 p-10 max-w-4xl mx-auto shadow-sm relative text-center" style="min-height: 980px; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div class="mt-6">
+                                <img src="logo.png" alt="Tut Wuri Handayani" class="w-36 h-36 mx-auto object-contain mb-8" onerror="this.style.display='none'">
+                                <h1 class="text-2xl font-bold tracking-wide leading-relaxed uppercase">
+                                    RAPOR<br>PESERTA DIDIK<br>SEKOLAH LUAR BIASA<br>JENJANG SMPLB
+                                </h1>
+                            </div>
+
+                            <div class="my-10 max-w-md mx-auto w-full space-y-5">
+                                <div>
+                                    <p class="font-bold text-sm mb-1">Nama Peserta Didik :</p>
+                                    <input type="text" v-model="currentRapor.identitas.nama" class="w-full border-2 border-black px-3 py-2 text-center font-bold uppercase text-base bg-transparent focus:bg-yellow-50 outline-none">
+                                </div>
+                                <div>
+                                    <p class="font-bold text-sm mb-1">NISN/NIS</p>
+                                    <input type="text" v-model="currentRapor.identitas.nisnNis" class="w-full border-2 border-black px-3 py-2 text-center font-bold text-base bg-transparent focus:bg-yellow-50 outline-none">
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <p class="font-bold text-base uppercase leading-relaxed">
+                                    DINAS PENDIDIKAN DAN KEBUDAYAAN<br>PROVINSI JAWA TENGAH
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- HALAMAN 2: IDENTITAS SEKOLAH & PESERTA DIDIK -->
+                        <div class="bg-white border border-slate-300 p-10 max-w-4xl mx-auto shadow-sm text-sm leading-relaxed" style="page-break-before: always;">
+                            <div class="text-center font-bold text-base mb-6 uppercase">
+                                RAPOR<br>PESERTA DIDIK<br>SEKOLAH LUAR BIASA<br>JENJANG SMPLB
+                            </div>
+
+                            <table class="w-full mb-8 text-sm">
+                                <tbody>
+                                    <tr><td class="w-44 py-0.5">Nama Sekolah</td><td class="w-4">:</td><td><input type="text" v-model="raporSekolah.namaSekolah" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">NSS</td><td>:</td><td><input type="text" v-model="raporSekolah.nss" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">NPSN</td><td>:</td><td><input type="text" v-model="raporSekolah.npsn" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">Alamat Sekolah</td><td>:</td><td><input type="text" v-model="raporSekolah.alamat" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5"></td><td></td><td><input type="text" v-model="raporSekolah.kodePos" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">Kelurahan/ Desa</td><td>:</td><td><input type="text" v-model="raporSekolah.kelurahan" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">Kecamatan</td><td>:</td><td><input type="text" v-model="raporSekolah.kecamatan" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">Kabupaten/ Kota</td><td>:</td><td><input type="text" v-model="raporSekolah.kabupaten" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">Provinsi</td><td>:</td><td><input type="text" v-model="raporSekolah.provinsi" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">Website</td><td>:</td><td><input type="text" v-model="raporSekolah.website" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">E-mail</td><td>:</td><td><input type="text" v-model="raporSekolah.email" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                </tbody>
+                            </table>
+
+                            <h3 class="text-center font-bold text-base mb-4 uppercase">IDENTITAS PESERTA DIDIK</h3>
+                            <table class="w-full text-sm">
+                                <tbody>
+                                    <tr><td class="w-52 py-0.5">Nama Peserta Didik</td><td class="w-4">:</td><td><input type="text" v-model="currentRapor.identitas.nama" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">NISN/NIS</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.nisnNis" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">Tempat, Tanggal Lahir</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.ttl" class="w-full bg-transparent focus:bg-yellow-50 outline-none" placeholder="Pemalang, ..."></td></tr>
+                                    <tr><td class="py-0.5">Jenis Kelamin</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.jk" class="w-full bg-transparent focus:bg-yellow-50 outline-none" placeholder="Laki-laki / Perempuan"></td></tr>
+                                    <tr><td class="py-0.5">Agama</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.agama" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">Pendidikan sebelumnya</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.pendidikanSebelumnya" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5">Alamat Peserta Didik</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.alamat" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 font-semibold" colspan="3">Nama Orang Tua</td></tr>
+                                    <tr><td class="py-0.5 pl-4">Ayah</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.namaAyah" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 pl-4">Ibu</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.namaIbu" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 font-semibold" colspan="3">Pekerjaan Orang Tua</td></tr>
+                                    <tr><td class="py-0.5 pl-4">Ayah</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.pekerjaanAyah" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 pl-4">Ibu</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.pekerjaanIbu" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 font-semibold" colspan="3">Alamat Orang Tua</td></tr>
+                                    <tr><td class="py-0.5 pl-4">Jalan</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.alamatOrtuJalan" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 pl-4">Kelurahan/ Desa</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.alamatOrtuKel" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 pl-4">Kecamatan</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.alamatOrtuKec" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 pl-4">Kabupaten/ Kota</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.alamatOrtuKab" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 pl-4">Provinsi</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.alamatOrtuProv" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 font-semibold" colspan="3">Wali Peserta Didik</td></tr>
+                                    <tr><td class="py-0.5 pl-4">Nama</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.namaWali" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 pl-4">Pekerjaan</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.pekerjaanWali" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-0.5 pl-4">Alamat</td><td>:</td><td><input type="text" v-model="currentRapor.identitas.alamatWali" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                    <tr><td class="py-1">Tanggal awal masuk</td><td>:</td><td><input type="text" v-model="raporSekolah.tanggalAwalMasuk" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td></tr>
+                                </tbody>
+                            </table>
+
+                            <div class="mt-8 flex justify-end">
+                                <div class="w-64 text-left">
+                                    <input type="text" v-model="raporSekolah.tempatTanggalIdentitas" class="w-full bg-transparent focus:bg-yellow-50 outline-none">
+                                    <p>Plt.Kepala Sekolah</p>
+                                    <div class="h-16"></div>
+                                    <input type="text" v-model="raporSekolah.pltKepalaSekolah" class="w-full font-bold underline bg-transparent focus:bg-yellow-50 outline-none">
+                                    <div class="flex items-center gap-1"><span>NIP.</span><input type="text" v-model="raporSekolah.nipPltKepalaSekolah" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- HALAMAN 3: LAPORAN HASIL BELAJAR (RAPOR) -->
+                        <div class="bg-white border border-slate-300 p-8 max-w-4xl mx-auto shadow-sm text-xs leading-snug" style="page-break-before: always;">
+                            <div class="text-center font-bold text-sm mb-4 uppercase">
+                                LAPORAN HASIL BELAJAR<br>(RAPOR)
+                            </div>
+
+                            <table class="w-full mb-4 text-xs">
+                                <tbody>
+                                    <tr>
+                                        <td class="w-36 py-0.5">Nama Peserta Didik</td><td class="w-3">:</td>
+                                        <td class="w-64"><input type="text" v-model="currentRapor.identitas.nama" class="w-full font-semibold bg-transparent focus:bg-yellow-50 outline-none"></td>
+                                        <td class="w-28 py-0.5">Kelas</td><td class="w-3">:</td>
+                                        <td><input type="text" v-model="raporSekolah.kelas" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.5">NISN</td><td>:</td>
+                                        <td><input type="text" v-model="currentRapor.identitas.nisn" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td>
+                                        <td class="py-0.5">Fase</td><td>:</td>
+                                        <td><input type="text" v-model="raporSekolah.fase" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.5">Nama Sekolah</td><td>:</td>
+                                        <td><input type="text" v-model="raporSekolah.namaSekolah" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td>
+                                        <td class="py-0.5">Semester</td><td>:</td>
+                                        <td>{{ selectedSemesterRapor === '1' ? '1 (Ganjil)' : 'II (Genap)' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.5">Alamat Sekolah</td><td>:</td>
+                                        <td><input type="text" v-model="raporSekolah.alamat" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td>
+                                        <td class="py-0.5">Tahun Pelajaran</td><td>:</td>
+                                        <td><input type="text" v-model="raporSekolah.tahunPelajaran" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <!-- Tabel Nilai Mapel -->
+                            <table class="w-full border-collapse border border-black mb-4 text-xs">
+                                <thead>
+                                    <tr class="bg-slate-100 text-center font-bold">
+                                        <th class="border border-black p-1.5 w-8">No</th>
+                                        <th class="border border-black p-1.5 w-52">Mata Pelajaran</th>
+                                        <th class="border border-black p-1.5 w-20">Nilai Akhir</th>
+                                        <th class="border border-black p-1.5">Capaian Kompetensi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template v-for="(item, idx) in currentRapor.mapel" :key="idx">
+                                        <tr>
+                                            <td class="border border-black p-1.5 text-center align-middle" rowspan="2">{{ idx + 1 }}</td>
+                                            <td class="border border-black p-1.5 align-middle font-medium" rowspan="2">{{ item.nama }}</td>
+                                            <td class="border border-black p-1.5 text-center align-middle" rowspan="2">
+                                                <input type="text" v-model="item.nilai" class="w-14 text-center font-bold bg-transparent focus:bg-yellow-50 outline-none" placeholder="-">
+                                            </td>
+                                            <td class="border border-black p-1">
+                                                <textarea v-model="item.capaian1" rows="2" class="w-full bg-transparent focus:bg-yellow-50 outline-none resize-none" placeholder="Capaian kompetensi 1..."></textarea>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="border border-black p-1">
+                                                <textarea v-model="item.capaian2" rows="2" class="w-full bg-transparent focus:bg-yellow-50 outline-none resize-none" placeholder="Capaian kompetensi 2..."></textarea>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+
+                            <!-- Kokurikuler -->
+                            <table class="w-full border-collapse border border-black mb-4 text-xs">
+                                <tbody>
+                                    <tr class="bg-slate-100 font-bold">
+                                        <td class="border border-black p-1.5">Kokurikuler</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="border border-black p-1.5">
+                                            <textarea v-model="currentRapor.kokurikuler" rows="2" class="w-full bg-transparent focus:bg-yellow-50 outline-none resize-none" placeholder="Deskripsi kokurikuler..."></textarea>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <!-- Ekstrakurikuler -->
+                            <table class="w-full border-collapse border border-black mb-4 text-xs">
+                                <thead>
+                                    <tr class="bg-slate-100 font-bold text-center">
+                                        <th class="border border-black p-1.5 w-8">No</th>
+                                        <th class="border border-black p-1.5 w-52">Ekstrakurikuler</th>
+                                        <th class="border border-black p-1.5">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="(ekskul, idx) in currentRapor.ekstrakurikuler" :key="idx">
+                                        <td class="border border-black p-1.5 text-center">{{ idx === 0 ? 1 : '' }}</td>
+                                        <td class="border border-black p-1.5"><input type="text" v-model="ekskul.nama" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td>
+                                        <td class="border border-black p-1.5"><input type="text" v-model="ekskul.keterangan" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <!-- Ketidakhadiran -->
+                            <table class="w-72 border-collapse border border-black mb-4 text-xs">
+                                <tbody>
+                                    <tr class="bg-slate-100 font-bold">
+                                        <td class="border border-black p-1.5" colspan="2">Ketidakhadiran</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="border border-black p-1.5 w-36">Sakit</td>
+                                        <td class="border border-black p-1.5">: <input type="text" v-model="currentRapor.ketidakhadiran.sakit" class="w-12 text-center bg-transparent focus:bg-yellow-50 outline-none"> hari</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="border border-black p-1.5">Ijin</td>
+                                        <td class="border border-black p-1.5">: <input type="text" v-model="currentRapor.ketidakhadiran.ijin" class="w-12 text-center bg-transparent focus:bg-yellow-50 outline-none"> hari</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="border border-black p-1.5">Tanpa Keterangan</td>
+                                        <td class="border border-black p-1.5">: <input type="text" v-model="currentRapor.ketidakhadiran.alpha" class="w-12 text-center bg-transparent focus:bg-yellow-50 outline-none"> hari</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <!-- Keputusan (Khusus Semester 2) -->
+                            <div v-if="selectedSemesterRapor === '2'" class="mb-6 text-xs">
+                                <p class="font-bold">Keputusan :</p>
+                                <p>Berdasarkan pencapaian seluruh kompetensi, peserta didik dinyatakan :</p>
+                                <input type="text" v-model="currentRapor.keputusan" class="w-full font-bold bg-transparent focus:bg-yellow-50 outline-none mt-0.5">
+                                <p class="italic text-[11px]">*) Coret yang tidak perlu</p>
+                            </div>
+
+                            <!-- Tanda Tangan -->
+                            <div class="grid grid-cols-2 gap-8 text-xs mt-6">
+                                <div>
+                                    <p class="mb-14">Orang Tua</p>
+                                    <p>................................................</p>
+                                </div>
+                                <div class="pl-12">
+                                    <input type="text" v-model="raporSekolah.tempatTanggalRapor" class="w-full bg-transparent focus:bg-yellow-50 outline-none">
+                                    <p class="mb-14">Wali Kelas</p>
+                                    <input type="text" v-model="raporSekolah.waliKelas" class="w-full font-bold underline bg-transparent focus:bg-yellow-50 outline-none">
+                                    <div class="flex items-center gap-1"><span>NIP.</span><input type="text" v-model="raporSekolah.nipWaliKelas" class="w-full bg-transparent focus:bg-yellow-50 outline-none"></div>
+                                </div>
+                            </div>
+                            <div class="text-center text-xs mt-6">
+                                <p>Mengetahui</p>
+                                <p class="mb-14">Kepala Sekolah</p>
+                                <input type="text" v-model="raporSekolah.kepalaSekolah" class="font-bold underline text-center bg-transparent focus:bg-yellow-50 outline-none w-64"><br>
+                                <span>NIP. </span><input type="text" v-model="raporSekolah.nipKepalaSekolah" class="text-center bg-transparent focus:bg-yellow-50 outline-none w-48">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- TAB DATA SISWA -->
                 <div v-if="activeTab === 'data_siswa'" class="max-w-4xl">
                     <h2 class="text-xl font-bold text-slate-800 mb-4">Kelola Data Siswa</h2>
@@ -767,6 +1161,36 @@
                     absensiData: {},
                     jurnalData: {},
                     nilaiData: {},
+                    raporData: {},
+                    selectedSiswaRaporId: '',
+                    selectedSemesterRapor: '1',
+                    raporViewMode: 'input',
+                    raporSekolah: {
+                        namaSekolah: 'SLB NEGERI 2 PEMALANG',
+                        nss: '901032708010',
+                        npsn: '69727632',
+                        alamat: 'Jalan Dr. Cipto Mangunkusumo no 3 Pemalang',
+                        kodePos: 'Kode Pos 52313 Telp. (0284) 321190',
+                        kelurahan: 'Mulyoharjo',
+                        kecamatan: 'Pemalang',
+                        kabupaten: 'Pemalang',
+                        provinsi: 'Jawa Tengah',
+                        website: 'www.slbn2pemalang.sch.id',
+                        email: 'slbn2pemalang@yahoo.com',
+                        kelas: 'VIII B',
+                        fase: 'D',
+                        semester: 'II (Genap)',
+                        tahunPelajaran: '2025/2026',
+                        tanggalAwalMasuk: '14 Juli 2025',
+                        tempatTanggalIdentitas: 'Pemalang, 14 Juli 2025',
+                        pltKepalaSekolah: 'Rijanto Eko Juliarto,S.Pd',
+                        nipPltKepalaSekolah: '19670701 200012 1 001',
+                        tempatTanggalRapor: 'Pemalang, 19 Juni 2026',
+                        waliKelas: 'Mohammad Trihatmodjo, S.Pd',
+                        nipWaliKelas: '19891106 202521 1 096',
+                        kepalaSekolah: 'Eko Budiyanto, M.MPd',
+                        nipKepalaSekolah: '198012132010011009'
+                    },
                     editingJurnalKeys: [],
                     profilGuru: {
                         nama: '',
@@ -855,6 +1279,62 @@
                         }
                     });
                     return result.sort((a,b) => a.tanggal.localeCompare(b.tanggal));
+                },
+                currentRapor() {
+                    if (!this.selectedSiswaRaporId) return null;
+                    const siswa = this.muridData.find(s => s.id === this.selectedSiswaRaporId);
+                    if (!siswa) return null;
+
+                    if (!this.raporData[siswa.id]) {
+                        const nisnNis = [siswa.nisn, siswa.nis].filter(Boolean).join('/');
+                        this.raporData[siswa.id] = {
+                            identitas: {
+                                nama: siswa.nama || '',
+                                nisn: siswa.nisn || '',
+                                nisnNis: nisnNis,
+                                ttl: '',
+                                jk: '',
+                                agama: 'Islam',
+                                pendidikanSebelumnya: 'SDLB',
+                                alamat: '',
+                                namaAyah: '',
+                                namaIbu: '',
+                                pekerjaanAyah: '',
+                                pekerjaanIbu: '',
+                                alamatOrtuJalan: '',
+                                alamatOrtuKel: '',
+                                alamatOrtuKec: '',
+                                alamatOrtuKab: 'Pemalang',
+                                alamatOrtuProv: 'Jawa Tengah',
+                                namaWali: '-',
+                                pekerjaanWali: '-',
+                                alamatWali: '-'
+                            },
+                            mapel: [
+                                { nama: 'Pendidikan Agama dan Budi Pekerti', keyMapel: 'Pendidikan Agama', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Pendidikan Pancasila', keyMapel: 'Pendidikan Pancasila', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Bahasa Indonesia', keyMapel: 'Bahasa Indonesia', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Matematika', keyMapel: 'Matematika', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Ilmu Pengetahuan Alam', keyMapel: 'IPA', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Ilmu Pengetahuan Sosial', keyMapel: 'IPS', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Bahasa Inggris', keyMapel: 'Bahasa Inggris', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Pendidikan Jasmani, Olahraga dan Kesehatan', keyMapel: 'PJOK', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Seni Budaya', keyMapel: 'Seni Budaya', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Program Khusus (Pengembangan Diri)', keyMapel: 'PKPBI', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Muatan Lokal (Bahasa Jawa)', keyMapel: 'Bahasa Jawa', nilai: '', capaian1: '', capaian2: '' },
+                                { nama: 'Keterampilan Pilihan (Tata Rias)', keyMapel: 'Keterampilan', nilai: '', capaian1: '', capaian2: '' }
+                            ],
+                            kokurikuler: '',
+                            ekstrakurikuler: [
+                                { nama: 'Pramuka', keterangan: '' },
+                                { nama: '', keterangan: '' },
+                                { nama: '', keterangan: '' }
+                            ],
+                            ketidakhadiran: { sakit: '0', ijin: '0', alpha: '-' },
+                            keputusan: '( Naik/ Tinggal* ) Kelas IX ( Sembilan )'
+                        };
+                    }
+                    return this.raporData[siswa.id];
                 }
             },
             methods: {
@@ -920,6 +1400,14 @@
 
                     const muridSaved = localStorage.getItem(this.getStorageKey('muridData'));
                     this.muridData = muridSaved ? JSON.parse(muridSaved) : [];
+
+                    const raporSaved = localStorage.getItem(this.getStorageKey('raporData'));
+                    this.raporData = raporSaved ? JSON.parse(raporSaved) : {};
+
+                    const raporSekolahSaved = localStorage.getItem(this.getStorageKey('raporSekolah'));
+                    if (raporSekolahSaved) {
+                        this.raporSekolah = { ...this.raporSekolah, ...JSON.parse(raporSekolahSaved) };
+                    }
 
                     const jadwalSaved = localStorage.getItem(this.getStorageKey('jadwalPelajaran'));
                     if (jadwalSaved) {
@@ -1410,6 +1898,243 @@
                     setTimeout(() => {
                         document.head.removeChild(style);
                     }, 1000);
+                },
+                sinkronRaporSiswa() {
+                    if (!this.currentRapor || !this.selectedSiswaRaporId) return;
+                    const siswaId = this.selectedSiswaRaporId;
+                    const sem = this.selectedSemesterRapor;
+                    const siswa = this.muridData.find(s => s.id === siswaId);
+                    if (siswa) {
+                        this.currentRapor.identitas.nama = siswa.nama || this.currentRapor.identitas.nama;
+                        this.currentRapor.identitas.nisn = siswa.nisn || this.currentRapor.identitas.nisn;
+                        const nisnNis = [siswa.nisn, siswa.nis].filter(Boolean).join('/');
+                        if (nisnNis) this.currentRapor.identitas.nisnNis = nisnNis;
+                    }
+
+                    // Sinkron Nilai Akhir dari tab Nilai
+                    const semData = this.nilaiData[sem] || {};
+                    this.currentRapor.mapel.forEach(item => {
+                        const mapelObj = semData[item.keyMapel];
+                        if (mapelObj && mapelObj[siswaId]) {
+                            const n = mapelObj[siswaId];
+                            let uhSum = 0, uhCount = 0;
+                            ['uh1', 'uh2', 'uh3', 'uh4', 'uh5'].forEach(k => {
+                                if (n[k] !== '' && n[k] !== null && n[k] !== undefined) {
+                                    uhSum += parseFloat(n[k]);
+                                    uhCount++;
+                                }
+                            });
+                            let total = 0, div = 0;
+                            if (uhCount > 0) { total += Math.round(uhSum / uhCount); div++; }
+                            if (n.sts !== '' && n.sts !== null && n.sts !== undefined) { total += parseFloat(n.sts); div++; }
+                            const sumatif = sem === '1' ? n.sas : n.asaj;
+                            if (sumatif !== '' && sumatif !== null && sumatif !== undefined) { total += parseFloat(sumatif); div++; }
+                            if (div > 0) {
+                                item.nilai = String(Math.round(total / div));
+                            }
+                        }
+                    });
+
+                    // Sinkron Ketidakhadiran dari Presensi
+                    let sakit = 0, ijin = 0, alpha = 0;
+                    Object.values(this.absensiData).forEach(dayObj => {
+                        if (dayObj && dayObj[siswaId]) {
+                            const st = dayObj[siswaId];
+                            if (st === 'S') sakit++;
+                            else if (st === 'I') ijin++;
+                            else if (st === 'A') alpha++;
+                        }
+                    });
+                    this.currentRapor.ketidakhadiran.sakit = String(sakit);
+                    this.currentRapor.ketidakhadiran.ijin = String(ijin);
+                    this.currentRapor.ketidakhadiran.alpha = alpha > 0 ? String(alpha) : '-';
+
+                    this.simpanRapor(false);
+                    alert('🔄 Data Nilai & Presensi berhasil disinkronkan ke Rapor!');
+                },
+                simpanRapor(showAlert = true) {
+                    localStorage.setItem(this.getStorageKey('raporData'), JSON.stringify(this.raporData));
+                    localStorage.setItem(this.getStorageKey('raporSekolah'), JSON.stringify(this.raporSekolah));
+                    if (showAlert) alert('💾 Data Rapor berhasil disimpan!');
+                },
+                exportRaporExcel() {
+                    if (!this.currentRapor) return;
+                    const r = this.currentRapor;
+                    const s = this.raporSekolah;
+                    const semLabel = this.selectedSemesterRapor === '1' ? '1 (Ganjil)' : 'II (Genap)';
+                    const rows = [
+                        ['LAPORAN HASIL BELAJAR (RAPOR)'],
+                        ['Nama Peserta Didik', r.identitas.nama, '', 'Kelas', s.kelas],
+                        ['NISN', r.identitas.nisn, '', 'Fase', s.fase],
+                        ['Nama Sekolah', s.namaSekolah, '', 'Semester', semLabel],
+                        ['Alamat Sekolah', s.alamat, '', 'Tahun Pelajaran', s.tahunPelajaran],
+                        [],
+                        ['No', 'Mata Pelajaran', 'Nilai Akhir', 'Capaian Kompetensi']
+                    ];
+                    r.mapel.forEach((m, i) => {
+                        rows.push([i + 1, m.nama, m.nilai || '-', m.capaian1 || '']);
+                        rows.push(['', '', '', m.capaian2 || '']);
+                    });
+                    rows.push([]);
+                    rows.push(['Kokurikuler']);
+                    rows.push([r.kokurikuler || '-']);
+                    rows.push([]);
+                    rows.push(['No', 'Ekstrakurikuler', 'Keterangan']);
+                    r.ekstrakurikuler.forEach((e, i) => {
+                        rows.push([i === 0 ? 1 : '', e.nama, e.keterangan]);
+                    });
+                    rows.push([]);
+                    rows.push(['Ketidakhadiran']);
+                    rows.push(['Sakit', `${r.ketidakhadiran.sakit} hari`]);
+                    rows.push(['Ijin', `${r.ketidakhadiran.ijin} hari`]);
+                    rows.push(['Tanpa Keterangan', `${r.ketidakhadiran.alpha} hari`]);
+                    if (this.selectedSemesterRapor === '2') {
+                        rows.push([]);
+                        rows.push(['Keputusan :', r.keputusan]);
+                    }
+
+                    const ws = XLSX.utils.aoa_to_sheet(rows);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, 'Rapor');
+                    const fileName = `Rapor_${(r.identitas.nama || 'Siswa').replace(/\s+/g, '_')}.xlsx`;
+                    XLSX.writeFile(wb, fileName);
+                },
+                exportRaporWord() {
+                    if (!this.currentRapor) return;
+                    const r = this.currentRapor;
+                    const s = this.raporSekolah;
+                    const semLabel = this.selectedSemesterRapor === '1' ? '1 (Ganjil)' : 'II (Genap)';
+                    const keputusanHtml = this.selectedSemesterRapor === '2'
+                        ? `<p><b>Keputusan :</b><br>Berdasarkan pencapaian seluruh kompetensi, peserta didik dinyatakan :<br><b>${r.keputusan}</b><br><i>*) Coret yang tidak perlu</i></p><br>`
+                        : '';
+                    const mapelRows = r.mapel.map((m, i) => `
+                        <tr>
+                            <td rowspan="2" style="text-align:center;border:1px solid #000;padding:4px;">${i + 1}</td>
+                            <td rowspan="2" style="border:1px solid #000;padding:4px;">${m.nama}</td>
+                            <td rowspan="2" style="text-align:center;border:1px solid #000;padding:4px;font-weight:bold;">${m.nilai || '-'}</td>
+                            <td style="border:1px solid #000;padding:4px;">${m.capaian1 || ''}</td>
+                        </tr>
+                        <tr>
+                            <td style="border:1px solid #000;padding:4px;">${m.capaian2 || ''}</td>
+                        </tr>
+                    `).join('');
+
+                    const ekskulRows = r.ekstrakurikuler.map((e, i) => `
+                        <tr>
+                            <td style="text-align:center;border:1px solid #000;padding:4px;">${i === 0 ? 1 : ''}</td>
+                            <td style="border:1px solid #000;padding:4px;">${e.nama || ''}</td>
+                            <td style="border:1px solid #000;padding:4px;">${e.keterangan || ''}</td>
+                        </tr>
+                    `).join('');
+
+                    const html = `
+                        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+                        <head><meta charset="utf-8"><title>Rapor ${r.identitas.nama}</title>
+                        <style>body{font-family:'Times New Roman',serif;font-size:11pt;} table{border-collapse:collapse;width:100%;} .page-break{page-break-before:always;}</style>
+                        </head><body>
+                        <div style="text-align:center;padding:40px 20px;">
+                            <h2>RAPOR<br>PESERTA DIDIK<br>SEKOLAH LUAR BIASA<br>JENJANG SMPLB</h2>
+                            <br><br>
+                            <p><b>Nama Peserta Didik :</b></p>
+                            <div style="border:2px solid #000;padding:8px;width:300px;margin:0 auto;font-weight:bold;">${r.identitas.nama}</div>
+                            <br>
+                            <p><b>NISN/NIS</b></p>
+                            <div style="border:2px solid #000;padding:8px;width:300px;margin:0 auto;font-weight:bold;">${r.identitas.nisnNis}</div>
+                            <br><br><br>
+                            <h3>DINAS PENDIDIKAN DAN KEBUDAYAAN<br>PROVINSI JAWA TENGAH</h3>
+                        </div>
+                        <div class="page-break">
+                            <h3 style="text-align:center;">RAPOR PESERTA DIDIK SEKOLAH LUAR BIASA JENJANG SMPLB</h3>
+                            <table>
+                                <tr><td width="180">Nama Sekolah</td><td>: ${s.namaSekolah}</td></tr>
+                                <tr><td>NSS</td><td>: ${s.nss}</td></tr>
+                                <tr><td>NPSN</td><td>: ${s.npsn}</td></tr>
+                                <tr><td>Alamat Sekolah</td><td>: ${s.alamat}<br>&nbsp;&nbsp;${s.kodePos}</td></tr>
+                                <tr><td>Kelurahan/ Desa</td><td>: ${s.kelurahan}</td></tr>
+                                <tr><td>Kecamatan</td><td>: ${s.kecamatan}</td></tr>
+                                <tr><td>Kabupaten/ Kota</td><td>: ${s.kabupaten}</td></tr>
+                                <tr><td>Provinsi</td><td>: ${s.provinsi}</td></tr>
+                                <tr><td>Website</td><td>: ${s.website}</td></tr>
+                                <tr><td>E-mail</td><td>: ${s.email}</td></tr>
+                            </table>
+                            <h3 style="text-align:center;">IDENTITAS PESERTA DIDIK</h3>
+                            <table>
+                                <tr><td width="200">Nama Peserta Didik</td><td>: ${r.identitas.nama}</td></tr>
+                                <tr><td>NISN/NIS</td><td>: ${r.identitas.nisnNis}</td></tr>
+                                <tr><td>Tempat, Tanggal Lahir</td><td>: ${r.identitas.ttl}</td></tr>
+                                <tr><td>Jenis Kelamin</td><td>: ${r.identitas.jk}</td></tr>
+                                <tr><td>Agama</td><td>: ${r.identitas.agama}</td></tr>
+                                <tr><td>Pendidikan sebelumnya</td><td>: ${r.identitas.pendidikanSebelumnya}</td></tr>
+                                <tr><td>Alamat Peserta Didik</td><td>: ${r.identitas.alamat}</td></tr>
+                                <tr><td colspan="2"><b>Nama Orang Tua</b></td></tr>
+                                <tr><td>&nbsp;&nbsp;Ayah</td><td>: ${r.identitas.namaAyah}</td></tr>
+                                <tr><td>&nbsp;&nbsp;Ibu</td><td>: ${r.identitas.namaIbu}</td></tr>
+                                <tr><td colspan="2"><b>Pekerjaan Orang Tua</b></td></tr>
+                                <tr><td>&nbsp;&nbsp;Ayah</td><td>: ${r.identitas.pekerjaanAyah}</td></tr>
+                                <tr><td>&nbsp;&nbsp;Ibu</td><td>: ${r.identitas.pekerjaanIbu}</td></tr>
+                                <tr><td colspan="2"><b>Wali Peserta Didik</b></td></tr>
+                                <tr><td>&nbsp;&nbsp;Nama</td><td>: ${r.identitas.namaWali}</td></tr>
+                                <tr><td>&nbsp;&nbsp;Pekerjaan</td><td>: ${r.identitas.pekerjaanWali}</td></tr>
+                                <tr><td>&nbsp;&nbsp;Alamat</td><td>: ${r.identitas.alamatWali}</td></tr>
+                                <tr><td>Tanggal awal masuk</td><td>: ${s.tanggalAwalMasuk}</td></tr>
+                            </table>
+                            <br><div style="text-align:right;">${s.tempatTanggalIdentitas}<br>Plt.Kepala Sekolah<br><br><br><u><b>${s.pltKepalaSekolah}</b></u><br>NIP. ${s.nipPltKepalaSekolah}</div>
+                        </div>
+                        <div class="page-break">
+                            <h3 style="text-align:center;">LAPORAN HASIL BELAJAR<br>(RAPOR)</h3>
+                            <table>
+                                <tr><td>Nama Peserta Didik</td><td>: ${r.identitas.nama}</td><td>Kelas</td><td>: ${s.kelas}</td></tr>
+                                <tr><td>NISN</td><td>: ${r.identitas.nisn}</td><td>Fase</td><td>: ${s.fase}</td></tr>
+                                <tr><td>Nama Sekolah</td><td>: ${s.namaSekolah}</td><td>Semester</td><td>: ${semLabel}</td></tr>
+                                <tr><td>Alamat Sekolah</td><td>: ${s.alamat}</td><td>Tahun Pelajaran</td><td>: ${s.tahunPelajaran}</td></tr>
+                            </table><br>
+                            <table>
+                                <thead><tr style="background:#f1f5f9;">
+                                    <th style="border:1px solid #000;padding:4px;">No</th>
+                                    <th style="border:1px solid #000;padding:4px;">Mata Pelajaran</th>
+                                    <th style="border:1px solid #000;padding:4px;">Nilai Akhir</th>
+                                    <th style="border:1px solid #000;padding:4px;">Capaian Kompetensi</th>
+                                </tr></thead>
+                                <tbody>${mapelRows}</tbody>
+                            </table><br>
+                            <table>
+                                <tr><td style="border:1px solid #000;padding:4px;font-weight:bold;background:#f1f5f9;">Kokurikuler</td></tr>
+                                <tr><td style="border:1px solid #000;padding:4px;">${r.kokurikuler || '-'}</td></tr>
+                            </table><br>
+                            <table>
+                                <thead><tr style="background:#f1f5f9;">
+                                    <th style="border:1px solid #000;padding:4px;">No</th>
+                                    <th style="border:1px solid #000;padding:4px;">Ekstrakurikuler</th>
+                                    <th style="border:1px solid #000;padding:4px;">Keterangan</th>
+                                </tr></thead>
+                                <tbody>${ekskulRows}</tbody>
+                            </table><br>
+                            <table style="width:280px;">
+                                <tr><td colspan="2" style="border:1px solid #000;padding:4px;font-weight:bold;background:#f1f5f9;">Ketidakhadiran</td></tr>
+                                <tr><td style="border:1px solid #000;padding:4px;">Sakit</td><td style="border:1px solid #000;padding:4px;">: ${r.ketidakhadiran.sakit} hari</td></tr>
+                                <tr><td style="border:1px solid #000;padding:4px;">Ijin</td><td style="border:1px solid #000;padding:4px;">: ${r.ketidakhadiran.ijin} hari</td></tr>
+                                <tr><td style="border:1px solid #000;padding:4px;">Tanpa Keterangan</td><td style="border:1px solid #000;padding:4px;">: ${r.ketidakhadiran.alpha} hari</td></tr>
+                            </table><br>
+                            ${keputusanHtml}
+                            <table>
+                                <tr>
+                                    <td width="50%">Orang Tua<br><br><br><br>................................................</td>
+                                    <td width="50%">${s.tempatTanggalRapor}<br>Wali Kelas<br><br><br><br><u><b>${s.waliKelas}</b></u><br>NIP. ${s.nipWaliKelas}</td>
+                                </tr>
+                            </table>
+                            <div style="text-align:center;margin-top:20px;">Mengetahui<br>Kepala Sekolah<br><br><br><br><u><b>${s.kepalaSekolah}</b></u><br>NIP. ${s.nipKepalaSekolah}</div>
+                        </div>
+                        </body></html>`;
+
+                    const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `Rapor_${(r.identitas.nama || 'Siswa').replace(/\s+/g, '_')}.doc`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
                 }
             }
         }).mount('#app')
