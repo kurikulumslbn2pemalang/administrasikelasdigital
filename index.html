@@ -7,6 +7,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
@@ -496,6 +498,7 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            <button @click="bukaModalUploadRapor" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Upload Nilai</button>
                             <button @click="sinkronRaporSiswa" class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-semibold px-3 py-2 rounded-lg">Sinkron Nilai &amp; Presensi</button>
                             <button @click="simpanRapor(true)" class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Simpan</button>
                             <button @click="simpanRaporPdf" :disabled="isExportingPdf" class="bg-red-700 hover:bg-red-800 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg">{{ isExportingPdf ? 'Menyusun PDF...' : 'Simpan PDF' }}</button>
@@ -503,8 +506,9 @@
                         </div>
                     </div>
 
-                    <div v-if="!selectedSiswaRaporId" class="p-8 text-center border border-dashed border-slate-300 rounded-xl text-slate-500 text-sm">
-                        Pilih nama siswa di atas atau tambahkan siswa di menu Data Siswa.
+                    <div v-if="!selectedSiswaRaporId" class="p-8 text-center border border-dashed border-slate-300 rounded-xl text-slate-500 text-sm space-y-3">
+                        <p>Pilih nama siswa di atas, tambahkan siswa di menu Data Siswa, atau langsung upload file nilai Excel/CSV/Word/PDF.</p>
+                        <button @click="bukaModalUploadRapor" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-4 py-2 rounded-lg">Upload Nilai (Excel / CSV / Word / PDF)</button>
                     </div>
 
                     <!-- MODE INPUT -->
@@ -894,6 +898,179 @@
                 Administrasi Kelas Digital · SLB Negeri 2 Pemalang · Copyright 2026 Mohammad Trihatmodjo
             </footer>
 
+            <!-- Modal Upload Nilai Excel / CSV / Word / PDF -->
+            <div v-if="uploadRaporModalOpen" class="no-print fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+                <div class="bg-white border border-slate-200 rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+                    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 bg-white">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Upload Nilai &amp; Capaian ke Rapor Siswa</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Target impor: <strong class="text-slate-700">Semester {{ selectedSemesterRapor }}</strong> · Format Excel (.xlsx / .xls), CSV, Word (.docx), dan PDF</p>
+                        </div>
+                        <button @click="tutupModalUploadRapor" class="px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Tutup</button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+                        <div class="space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-900">1. Pilih File Nilai (.xlsx, .xls, .csv, .docx, .pdf)</h4>
+                                    <p class="text-xs text-slate-500">Mendukung tabel rekap Excel/CSV maupun tabel nilai dari dokumen Word atau PDF teks.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button @click="unduhContohUploadRapor" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-3 py-2 rounded-lg">Unduh Contoh Excel</button>
+                                    <label class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer">
+                                        {{ uploadRaporWorkbook ? 'Ganti File' : 'Pilih File Nilai' }}
+                                        <input type="file" accept=".xlsx,.xls,.csv,.docx,.doc,.pdf" @change="onFileUploadRapor" class="hidden">
+                                    </label>
+                                </div>
+                            </div>
+                            <div v-if="uploadRaporWorkbook" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                                <div class="border border-slate-200 rounded-lg px-3 py-2 bg-slate-50">
+                                    <span class="block text-[11px] text-slate-500">File Terpilih</span>
+                                    <span class="font-semibold text-slate-900 truncate block mt-0.5">{{ uploadRaporWorkbook.fileName }}</span>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Sheet</label>
+                                    <select v-model="uploadRaporSheet" @change="pilihSheetUploadRapor(uploadRaporSheet)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                                        <option v-for="sn in uploadRaporWorkbook.sheetNames" :key="sn" :value="sn">{{ sn }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Baris Header</label>
+                                    <select v-model.number="uploadRaporHeaderRow" @change="ubahBarisHeaderUploadRapor" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                                        <option v-for="idx in Math.min(uploadRaporActiveRows.length, 12)" :key="idx" :value="idx - 1">Baris {{ idx }}</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-if="uploadRaporWorkbook" class="pt-4 border-t border-slate-200 space-y-3">
+                            <h4 class="text-sm font-bold text-slate-900">2. Cocokkan Kolom File ke Kolom Rapor</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Nama Siswa *</label>
+                                    <select v-model="uploadRaporMap.nama" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                                        <option :value="null">-- Tidak Dipilih --</option>
+                                        <option v-for="col in uploadRaporColumns" :key="col.index" :value="col.index">{{ col.label }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Mata Pelajaran *</label>
+                                    <select v-model="uploadRaporMap.mapel" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                                        <option :value="null">-- Tidak Dipilih --</option>
+                                        <option v-for="col in uploadRaporColumns" :key="col.index" :value="col.index">{{ col.label }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Nilai Akhir *</label>
+                                    <select v-model="uploadRaporMap.nilai" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                                        <option :value="null">-- Tidak Dipilih --</option>
+                                        <option v-for="col in uploadRaporColumns" :key="col.index" :value="col.index">{{ col.label }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Capaian Dikuasai</label>
+                                    <select v-model="uploadRaporMap.capaian1" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                                        <option :value="null">-- Tidak Dipilih --</option>
+                                        <option v-for="col in uploadRaporColumns" :key="col.index" :value="col.index">{{ col.label }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Capaian Perlu Bimbingan</label>
+                                    <select v-model="uploadRaporMap.capaian2" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                                        <option :value="null">-- Tidak Dipilih --</option>
+                                        <option v-for="col in uploadRaporColumns" :key="col.index" :value="col.index">{{ col.label }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">NISN / NIS (Opsional)</label>
+                                    <select v-model="uploadRaporMap.nisnNis" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                                        <option :value="null">-- Tidak Dipilih --</option>
+                                        <option v-for="col in uploadRaporColumns" :key="col.index" :value="col.index">{{ col.label }}</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
+                                <label class="inline-flex items-center gap-2 text-slate-700 cursor-pointer">
+                                    <input type="checkbox" v-model="uploadRaporCarryName">
+                                    <span>Ikuti nama siswa di baris atasnya apabila sel nama kosong / di-merge</span>
+                                </label>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold text-slate-600">Mode Pengisian Mapel:</span>
+                                    <select v-model="uploadRaporMergeMode" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-medium">
+                                        <option value="merge">Gabung &amp; Perbarui Mapel Terkait</option>
+                                        <option value="replace">Timpa Daftar Mapel Semester Ini</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-if="uploadRaporWorkbook" class="pt-4 border-t border-slate-200 space-y-3">
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-900">3. Pratinjau Data Sebelum Disimpan</h4>
+                                <p class="text-xs text-slate-600 tabular-nums mt-0.5">
+                                    {{ uploadRaporPreview.students.length }} siswa terdeteksi ·
+                                    <span class="text-blue-800 font-semibold">{{ uploadRaporPreview.students.filter(s => !uploadRaporExcluded[s.key] && s.isNewStudent).length }} siswa baru akan ditambahkan</span> ·
+                                    {{ uploadRaporPreview.totalSubjectRows }} baris nilai
+                                </p>
+                            </div>
+                            <div v-if="uploadRaporPreview.students.length > 0" class="border border-slate-200 rounded-lg overflow-hidden">
+                                <div class="max-h-64 overflow-y-auto">
+                                    <table class="w-full text-xs text-left border-collapse">
+                                        <thead class="bg-slate-50 border-b border-slate-200 sticky top-0">
+                                            <tr>
+                                                <th class="py-2 px-3 w-8 text-center"><input type="checkbox" :checked="uploadRaporPreview.students.every(s => !uploadRaporExcluded[s.key])" @change="toggleAllUploadRapor($event.target.checked)"></th>
+                                                <th class="py-2 px-3 font-semibold">Nama Siswa</th>
+                                                <th class="py-2 px-3 font-semibold w-48">Status Data Siswa</th>
+                                                <th class="py-2 px-3 font-semibold">Ringkasan Nilai &amp; Mapel</th>
+                                                <th class="py-2 px-3 font-semibold w-24 text-right">Rincian</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-200">
+                                            <template v-for="st in uploadRaporPreview.students" :key="st.key">
+                                                <tr>
+                                                    <td class="py-2 px-3 text-center"><input type="checkbox" :checked="!uploadRaporExcluded[st.key]" @change="uploadRaporExcluded[st.key] = !$event.target.checked"></td>
+                                                    <td class="py-2 px-3 font-semibold text-slate-900">{{ st.displayName }}</td>
+                                                    <td class="py-2 px-3">
+                                                        <span v-if="st.isNewStudent" class="font-semibold text-blue-800">Siswa Baru · akan ditambahkan</span>
+                                                        <span v-else class="font-semibold text-emerald-700">Terdaftar</span>
+                                                    </td>
+                                                    <td class="py-2 px-3 text-slate-700 tabular-nums">{{ st.subjects.length }} mapel · {{ st.subjects.slice(0, 3).map(x => x.nama + ': ' + (x.nilai || '-')).join(' · ') }}</td>
+                                                    <td class="py-2 px-3 text-right">
+                                                        <button @click="toggleExpandUploadRapor(st.key)" class="text-blue-800 font-semibold">{{ uploadRaporExpanded[st.key] ? 'Tutup' : 'Detail' }}</button>
+                                                    </td>
+                                                </tr>
+                                                <tr v-if="uploadRaporExpanded[st.key]" class="bg-slate-50">
+                                                    <td colspan="5" class="px-4 py-2">
+                                                        <table class="w-full text-[11px] border border-slate-200 bg-white">
+                                                            <thead class="bg-slate-100"><tr><th class="p-1.5 text-left">Mapel</th><th class="p-1.5 w-14 text-center">Nilai</th><th class="p-1.5 text-left">Capaian Dikuasai</th><th class="p-1.5 text-left">Perlu Bimbingan</th></tr></thead>
+                                                            <tbody class="divide-y divide-slate-200">
+                                                                <tr v-for="(sub, idx) in st.subjects" :key="idx">
+                                                                    <td class="p-1.5 font-medium">{{ sub.nama }}</td>
+                                                                    <td class="p-1.5 text-center font-semibold tabular-nums">{{ sub.nilai || '-' }}</td>
+                                                                    <td class="p-1.5">{{ sub.capaian1 || '-' }}</td>
+                                                                    <td class="p-1.5">{{ sub.capaian2 || '-' }}</td>
+                                                                </tr>
+                                                            </tbody>
+                                                        </table>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+                        <span class="text-xs text-slate-600">Siswa baru yang dicentang otomatis masuk ke Data Siswa dan Rapor.</span>
+                        <div class="flex items-center gap-2">
+                            <button @click="tutupModalUploadRapor" class="px-3.5 py-2 text-xs font-semibold border border-slate-300 bg-white rounded-lg">Batal</button>
+                            <button @click="simpanUploadRapor" :disabled="!uploadRaporWorkbook || uploadRaporMap.nama === null || uploadRaporMap.mapel === null || uploadRaporMap.nilai === null" class="px-4 py-2 text-xs font-semibold bg-blue-900 hover:bg-blue-800 disabled:opacity-40 text-white rounded-lg">Simpan ke Rapor &amp; Data Siswa</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Modal Pratinjau & Cetak A4 (menggunakan hasil PDF A4 yang sama persis dengan Simpan PDF) -->
             <div v-if="printPreviewUrl" class="no-print fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4">
                 <div class="bg-white border border-slate-200 rounded-xl w-full max-w-5xl overflow-hidden flex flex-col shadow-2xl">
@@ -1003,6 +1180,15 @@
                     isExportingPdf: false,
                     isPreparingPrint: false,
                     printPreviewUrl: null,
+                    uploadRaporModalOpen: false,
+                    uploadRaporWorkbook: null,
+                    uploadRaporSheet: '',
+                    uploadRaporHeaderRow: 0,
+                    uploadRaporMap: { nama: null, nisnNis: null, mapel: null, nilai: null, capaian1: null, capaian2: null },
+                    uploadRaporCarryName: true,
+                    uploadRaporMergeMode: 'merge',
+                    uploadRaporExcluded: {},
+                    uploadRaporExpanded: {},
                     toast: { message: '', type: 'success' },
                     toastTimer: null
                 };
@@ -1113,6 +1299,70 @@
                     if (label === 'SEKOLAH LUAR BIASA\nJENJANG SMPLB') return 'SMPLB';
                     if (label === 'SEKOLAH LUAR BIASA\nJENJANG SMALB') return 'SMALB';
                     return 'KUSTOM';
+                },
+                uploadRaporActiveRows() {
+                    if (!this.uploadRaporWorkbook || !this.uploadRaporSheet) return [];
+                    return this.uploadRaporWorkbook.sheets[this.uploadRaporSheet] || [];
+                },
+                uploadRaporColumns() {
+                    const rows = this.uploadRaporActiveRows;
+                    const header = rows[this.uploadRaporHeaderRow] || [];
+                    let maxCols = header.length;
+                    for (let i = this.uploadRaporHeaderRow; i < Math.min(rows.length, this.uploadRaporHeaderRow + 15); i++) {
+                        if ((rows[i]?.length || 0) > maxCols) maxCols = rows[i].length;
+                    }
+                    const cols = [];
+                    for (let c = 0; c < maxCols; c++) {
+                        let n = c + 1, letter = '';
+                        while (n > 0) { const rem = (n - 1) % 26; letter = String.fromCharCode(65 + rem) + letter; n = Math.floor((n - 1) / 26); }
+                        const txt = String(header[c] || '').trim();
+                        cols.push({ index: c, label: txt ? letter + ' — ' + txt : letter + ' — (Kolom ' + letter + ')' });
+                    }
+                    return cols;
+                },
+                uploadRaporPreview() {
+                    const rows = this.uploadRaporActiveRows;
+                    const m = this.uploadRaporMap;
+                    if (!this.uploadRaporWorkbook || rows.length === 0 || m.nama === null || m.mapel === null) {
+                        return { students: [], totalSubjectRows: 0 };
+                    }
+                    const norm = v => String(v ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+                    const normKey = v => norm(v).toLowerCase();
+                    const mapStudents = new Map();
+                    let totalSubjectRows = 0;
+                    let lastNama = '', lastNis = '';
+                    for (let i = this.uploadRaporHeaderRow + 1; i < rows.length; i++) {
+                        const row = rows[i] || [];
+                        if (!row.some(c => norm(c) !== '')) continue;
+                        let nama = m.nama !== null ? norm(row[m.nama]) : '';
+                        let nisRaw = m.nisnNis !== null ? norm(row[m.nisnNis]) : '';
+                        const mapel = m.mapel !== null ? norm(row[m.mapel]) : '';
+                        const nilaiRaw = m.nilai !== null ? norm(row[m.nilai]) : '';
+                        const c1 = m.capaian1 !== null ? norm(row[m.capaian1]) : '';
+                        const c2 = m.capaian2 !== null ? norm(row[m.capaian2]) : '';
+                        if (nama) { lastNama = nama; lastNis = nisRaw; }
+                        else if (this.uploadRaporCarryName && lastNama && (mapel || nilaiRaw || c1 || c2)) { nama = lastNama; if (!nisRaw) nisRaw = lastNis; }
+                        if (!nama || !mapel) continue;
+
+                        const matched = this.muridData.find(s => normKey(s.nama) === normKey(nama));
+                        const key = matched ? 'id:' + matched.id : 'new:' + normKey(nama);
+                        if (!mapStudents.has(key)) {
+                            mapStudents.set(key, {
+                                key,
+                                displayName: matched ? matched.nama : nama,
+                                nisRaw,
+                                matchedStudentId: matched ? matched.id : null,
+                                isNewStudent: !matched,
+                                subjects: []
+                            });
+                        }
+                        const st = mapStudents.get(key);
+                        const num = Number(nilaiRaw.replace(',', '.'));
+                        const cleanNilai = nilaiRaw === '' ? '' : (Number.isNaN(num) ? nilaiRaw : String(Math.round(num)));
+                        st.subjects.push({ nama: mapel, nilai: cleanNilai, capaian1: c1, capaian2: c2 });
+                        totalSubjectRows++;
+                    }
+                    return { students: Array.from(mapStudents.values()), totalSubjectRows };
                 }
             },
             methods: {
@@ -1667,6 +1917,363 @@
                     } finally {
                         this.isPreparingPrint = false;
                     }
+                },
+                bukaModalUploadRapor() {
+                    this.uploadRaporModalOpen = true;
+                },
+                tutupModalUploadRapor() {
+                    this.uploadRaporModalOpen = false;
+                    this.uploadRaporWorkbook = null;
+                    this.uploadRaporSheet = '';
+                    this.uploadRaporExcluded = {};
+                    this.uploadRaporExpanded = {};
+                },
+                async onFileUploadRapor(ev) {
+                    const file = ev.target.files?.[0];
+                    ev.target.value = '';
+                    if (!file) return;
+                    const ext = (file.name.split('.').pop() || '').toLowerCase();
+                    const normTxt = v => String(v ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+                    const splitCap = (arr) => {
+                        const cl = arr.map(normTxt).filter(Boolean);
+                        if (cl.length === 0) return { c1: '', c2: '' };
+                        if (cl.length >= 2) {
+                            const bi = cl.findIndex((l, i) => i > 0 && /^(perlu|memerlukan|masih perlu|butuh)/i.test(l));
+                            return bi > 0 ? { c1: cl.slice(0, bi).join(' '), c2: cl.slice(bi).join(' ') } : { c1: cl[0], c2: cl.slice(1).join(' ') };
+                        }
+                        const m = cl[0].match(/^(.+?[.!?])\s+((?:Perlu|Memerlukan|Masih perlu|Butuh)\b.+)$/i);
+                        return m ? { c1: m[1].trim(), c2: m[2].trim() } : { c1: cl[0], c2: '' };
+                    };
+                    const extractIdFromLines = (lines, cur) => {
+                        let nama = cur.nama, nis = cur.nis;
+                        lines.forEach(raw => {
+                            const line = normTxt(raw);
+                            const nm = line.match(/(?:nama\s*(?:peserta\s*didik|siswa|murid)|peserta\s*didik)\s*[:=]\s*(.+)/i);
+                            if (nm) {
+                                const cand = nm[1].split(/\b(?:kelas|fase|semester|tahun\s*pelajaran|nisn|nis)\b/i)[0].replace(/^[|:\-–\s]+/, '').trim();
+                                if (cand && cand !== '-') nama = cand;
+                            }
+                            const nsm = line.match(/(?:nisn\s*\/\s*nis|nisn|nis)\s*[:=]\s*([0-9/\-\s]+)/i);
+                            if (nsm) { const c = nsm[1].trim().replace(/\s*\/\s*/g, ' / '); if (c && c !== '-') nis = c; }
+                        });
+                        return { nama, nis };
+                    };
+                    try {
+                        if (ext === 'pdf') {
+                            if (!window.pdfjsLib) throw new Error('Library PDF belum dimuat.');
+                            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                            const buf = await file.arrayBuffer();
+                            const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+                            const allLines = [];
+                            let totalChars = 0;
+                            for (let p = 1; p <= pdf.numPages; p++) {
+                                const page = await pdf.getPage(p);
+                                const content = await page.getTextContent();
+                                const glyphs = [];
+                                content.items.forEach(it => {
+                                    if (!it.str) return;
+                                    const s = it.str.replace(/\u00a0/g, ' ');
+                                    if (!s.trim()) return;
+                                    totalChars += s.trim().length;
+                                    glyphs.push({ str: s, x: Number(it.transform?.[4] ?? 0), y: Number(it.transform?.[5] ?? 0), width: Number(it.width ?? 0) });
+                                });
+                                glyphs.sort((a, b) => Math.abs(b.y - a.y) > 3.5 ? b.y - a.y : a.x - b.x);
+                                const buckets = [];
+                                glyphs.forEach(g => {
+                                    const last = buckets[buckets.length - 1];
+                                    if (last && Math.abs(last.y - g.y) <= 3.5) last.items.push(g); else buckets.push({ y: g.y, items: [g] });
+                                });
+                                buckets.forEach(b => {
+                                    b.items.sort((a, c) => a.x - c.x);
+                                    const segs = [];
+                                    b.items.forEach(it => {
+                                        const t = normTxt(it.str); if (!t) return;
+                                        const endX = it.x + Math.max(it.width, t.length * 4);
+                                        const prev = segs[segs.length - 1];
+                                        if (prev && it.x - prev.endX <= 7) { prev.text = (prev.text + ' ' + t).trim(); prev.endX = Math.max(prev.endX, endX); }
+                                        else segs.push({ text: t, x: it.x, endX });
+                                    });
+                                    if (segs.length > 0) allLines.push({ y: b.y, segments: segs, fullText: segs.map(s => s.text).join(' ') });
+                                });
+                            }
+                            if (totalChars === 0 || allLines.length === 0) throw new Error('PDF berupa gambar scan tanpa teks.');
+                            const hdrIdx = allLines.findIndex(ln => {
+                                const low = ln.fullText.toLowerCase();
+                                return ((low.includes('mata pelajaran') || low.includes('mapel')) && low.includes('nilai')) || (low.includes('nama') && (low.includes('mapel') || low.includes('nilai')));
+                            });
+                            if (hdrIdx >= 0) {
+                                const hLine = allLines[hdrIdx];
+                                const hTexts = hLine.segments.map(s => s.text.toLowerCase());
+                                const centers = hLine.segments.map(s => s.x);
+                                const bounds = hLine.segments.map((s, idx) => ({
+                                    startX: idx === 0 ? -Infinity : (centers[idx - 1] + s.x) / 2,
+                                    endX: idx === hLine.segments.length - 1 ? Infinity : (s.x + centers[idx + 1]) / 2,
+                                    title: s.text
+                                }));
+                                const assignCol = x => { const f = bounds.findIndex(b => x >= b.startX && x < b.endX); return f >= 0 ? f : 0; };
+                                const hasNama = hTexts.some(t => t.includes('nama siswa') || t.includes('nama peserta') || t === 'nama');
+                                if (hasNama) {
+                                    const matrix = [bounds.map(b => b.title)];
+                                    const noI = hTexts.findIndex(t => t === 'no' || t === 'no.');
+                                    const nmI = hTexts.findIndex(t => t.includes('nama'));
+                                    const mpI = hTexts.findIndex(t => t.includes('mapel') || t.includes('mata pelajaran'));
+                                    const nlI = hTexts.findIndex(t => t.includes('nilai'));
+                                    for (let i = hdrIdx + 1; i < allLines.length; i++) {
+                                        const ln = allLines[i];
+                                        if (ln.fullText.toLowerCase() === hLine.fullText.toLowerCase()) continue;
+                                        const row = Array.from({ length: bounds.length }, () => '');
+                                        ln.segments.forEach(sg => { const c = assignCol(sg.x); row[c] = row[c] ? row[c] + ' ' + sg.text : sg.text; });
+                                        const anc = (noI >= 0 && /^\d+\.?$/.test(row[noI])) || (nmI >= 0 && row[nmI] !== '') || (mpI >= 0 && row[mpI] !== '') || (nlI >= 0 && row[nlI] !== '');
+                                        if (!anc && matrix.length > 1) { const pv = matrix[matrix.length - 1]; row.forEach((v, c) => { if (v) pv[c] = (pv[c] + ' ' + v).trim(); }); }
+                                        else if (row.some(Boolean)) matrix.push(row);
+                                    }
+                                    this.uploadRaporWorkbook = { fileName: file.name, sheetNames: ['Tabel Nilai PDF'], sheets: { 'Tabel Nilai PDF': matrix } };
+                                    this.pilihSheetUploadRapor('Tabel Nilai PDF');
+                                    return;
+                                }
+                                const noI = hTexts.findIndex(t => t === 'no' || t === 'no.');
+                                const mpI = hTexts.findIndex(t => t.includes('mata pelajaran') || t.includes('mapel'));
+                                const nlI = hTexts.findIndex(t => t.includes('nilai'));
+                                const cpI = hTexts.findIndex(t => t.includes('capaian') || t.includes('deskripsi'));
+                                const rRows = [['Nama Siswa', 'NISN / NIS', 'Mata Pelajaran', 'Nilai Akhir', 'Capaian Dikuasai', 'Capaian Perlu Bimbingan']];
+                                let idObj = { nama: '', nis: '' }, cur = null, inTbl = false;
+                                const flush = () => {
+                                    if (!cur || !cur.mapel) return;
+                                    const { c1, c2 } = splitCap(cur.caps);
+                                    if (cur.nilai || c1 || c2) rRows.push([cur.nama || 'Siswa PDF', cur.nis, cur.mapel, cur.nilai, c1, c2]);
+                                    cur = null;
+                                };
+                                allLines.forEach(ln => {
+                                    const low = ln.fullText.toLowerCase();
+                                    const nextId = extractIdFromLines([ln.fullText], idObj);
+                                    if (nextId.nama !== idObj.nama) { if (inTbl) { flush(); inTbl = false; } idObj = nextId; }
+                                    else if (nextId.nis !== idObj.nis) idObj = nextId;
+                                    if ((low.includes('mata pelajaran') || low.includes('mapel')) && low.includes('nilai')) { inTbl = true; return; }
+                                    if (!inTbl) return;
+                                    if (/^(jumlah|rata-rata|kokurikuler|ekstrakurikuler|ketidakhadiran|keputusan|catatan|mengetahui)\b/i.test(low)) { flush(); inTbl = false; return; }
+                                    if (/^kelompok\b/i.test(low)) return;
+                                    const row = Array.from({ length: bounds.length }, () => '');
+                                    ln.segments.forEach(sg => { const c = assignCol(sg.x); row[c] = row[c] ? row[c] + ' ' + sg.text : sg.text; });
+                                    const noV = noI >= 0 ? row[noI] : '', mpV = mpI >= 0 ? row[mpI] : '', nlV = nlI >= 0 ? row[nlI] : '', cpV = cpI >= 0 ? row[cpI] : '';
+                                    if ((noV && /^\d{1,2}\.?$/.test(noV)) || (nlV && /^\d{1,3}$/.test(nlV))) {
+                                        flush(); cur = { nama: idObj.nama, nis: idObj.nis, mapel: mpV, nilai: nlV, caps: cpV ? [cpV] : [], lastY: ln.y };
+                                    } else if (cur) {
+                                        if (mpV) cur.mapel = (cur.mapel + ' ' + mpV).trim();
+                                        if (!cur.nilai && nlV && /^\d{1,3}$/.test(nlV)) cur.nilai = nlV;
+                                        if (cpV) {
+                                            if (cur.caps.length === 0 || (cur.lastY - ln.y) > 15 || /^(perlu|memerlukan|masih perlu|butuh)\b/i.test(cpV)) cur.caps.push(cpV);
+                                            else cur.caps[cur.caps.length - 1] = (cur.caps[cur.caps.length - 1] + ' ' + cpV).trim();
+                                            cur.lastY = ln.y;
+                                        }
+                                    }
+                                });
+                                flush();
+                                if (rRows.length > 1) {
+                                    this.uploadRaporWorkbook = { fileName: file.name, sheetNames: ['Nilai Rapor PDF'], sheets: { 'Nilai Rapor PDF': rRows } };
+                                    this.pilihSheetUploadRapor('Nilai Rapor PDF');
+                                    return;
+                                }
+                            }
+                            const rawPdf = allLines.map(ln => ln.segments.map(s => s.text));
+                            this.uploadRaporWorkbook = { fileName: file.name, sheetNames: ['Data Teks PDF'], sheets: { 'Data Teks PDF': rawPdf } };
+                            this.pilihSheetUploadRapor('Data Teks PDF');
+                            return;
+                        }
+                        if (ext === 'docx' || ext === 'doc') {
+                            const buf = await file.arrayBuffer();
+                            const headTxt = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(buf.slice(0, 512)));
+                            let htmlStr = '';
+                            if (/<html|<table|<!doctype/i.test(headTxt)) {
+                                htmlStr = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+                            } else {
+                                if (!window.mammoth) throw new Error('Library Word belum dimuat.');
+                                const res = await window.mammoth.convertToHtml({ arrayBuffer: buf });
+                                htmlStr = res.value || '';
+                            }
+                            const doc = new DOMParser().parseFromString(htmlStr, 'text/html');
+                            const sheets = {};
+                            const raporRows = [['Nama Siswa', 'NISN / NIS', 'Mata Pelajaran', 'Nilai Akhir', 'Capaian Dikuasai', 'Capaian Perlu Bimbingan']];
+                            let idObj = { nama: '', nis: '' };
+                            let tIdx = 0;
+                            Array.from(doc.body.querySelectorAll('p, h1, h2, h3, h4, div, table')).forEach(el => {
+                                if (el.tagName !== 'TABLE') {
+                                    if (!el.closest('table') && !el.querySelector('table')) {
+                                        idObj = extractIdFromLines([el.textContent || ''], idObj);
+                                    }
+                                    return;
+                                }
+                                tIdx++;
+                                const trs = Array.from(el.querySelectorAll('tr'));
+                                const rows = trs.map(tr => Array.from(tr.children).map(td => normTxt(td.textContent)));
+                                idObj = extractIdFromLines(rows.map(r => r.join(' : ')), idObj);
+                                const hRow = rows.find(r => r.some(c => /mata pelajaran|mapel/i.test(c)) && r.some(c => /nilai/i.test(c)));
+                                const hasNm = hRow && hRow.some(c => /nama siswa|nama peserta|^nama$/i.test(c));
+                                if (hRow && !hasNm && idObj.nama) {
+                                    const hIdx = rows.indexOf(hRow);
+                                    const lowH = hRow.map(c => c.toLowerCase());
+                                    const mC = lowH.findIndex(c => c.includes('mata pelajaran') || c.includes('mapel'));
+                                    const nC = lowH.findIndex(c => c.includes('nilai'));
+                                    const cC = lowH.findIndex(c => c.includes('capaian') || c.includes('deskripsi'));
+                                    for (let r = hIdx + 1; r < rows.length; r++) {
+                                        const rw = rows[r];
+                                        const mp = rw[mC] || '', nl = rw[nC] || '', cp = cC >= 0 ? (rw[cC] || '') : '';
+                                        if (!mp && cp && raporRows.length > 1 && rw.length <= 2) {
+                                            const pv = raporRows[raporRows.length - 1];
+                                            pv[5] = pv[5] ? (pv[5] + ' ' + cp).trim() : cp;
+                                            continue;
+                                        }
+                                        if (!mp || /^(kelompok|jumlah|rata-rata)\b/i.test(mp)) continue;
+                                        const sp = splitCap([cp]);
+                                        raporRows.push([idObj.nama, idObj.nis, mp, nl, sp.c1, sp.c2]);
+                                    }
+                                } else if (rows.length > 0) {
+                                    sheets['Tabel Word ' + tIdx] = rows;
+                                }
+                            });
+                            if (raporRows.length > 1) sheets['Nilai Rapor Word'] = raporRows;
+                            const sNames = Object.keys(sheets);
+                            if (sNames.length === 0) throw new Error('Tabel nilai pada file Word tidak ditemukan.');
+                            const ordered = sheets['Nilai Rapor Word'] ? ['Nilai Rapor Word', ...sNames.filter(x => x !== 'Nilai Rapor Word')] : sNames;
+                            this.uploadRaporWorkbook = { fileName: file.name, sheetNames: ordered, sheets };
+                            this.pilihSheetUploadRapor(ordered[0]);
+                            return;
+                        }
+                        if (!window.XLSX) throw new Error('Library Excel belum dimuat.');
+                        const buf = await file.arrayBuffer();
+                        const wb = window.XLSX.read(buf, { type: 'array' });
+                        const sheetNames = wb.SheetNames || [];
+                        if (sheetNames.length === 0) throw new Error('Sheet kosong');
+                        const sheets = {};
+                        sheetNames.forEach(sn => {
+                            const matrix = window.XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
+                            sheets[sn] = matrix.map(r => Array.isArray(r) ? r.map(c => String(c ?? '').replace(/\s+/g, ' ').trim()) : []);
+                        });
+                        this.uploadRaporWorkbook = { fileName: file.name, sheetNames, sheets };
+                        this.pilihSheetUploadRapor(sheetNames[0]);
+                    } catch (err) {
+                        this.showToast(err?.message || 'Gagal membaca file nilai. Pastikan format valid.', 'error');
+                    }
+                },
+                pilihSheetUploadRapor(sn) {
+                    this.uploadRaporSheet = sn;
+                    const rows = this.uploadRaporWorkbook?.sheets[sn] || [];
+                    const kws = ['nama', 'siswa', 'mapel', 'mata pelajaran', 'nilai', 'capaian', 'dikuasai', 'bimbingan', 'nis'];
+                    let bestIdx = 0, bestScore = -1;
+                    for (let i = 0; i < Math.min(rows.length, 15); i++) {
+                        const nonEmpty = (rows[i] || []).filter(c => c !== '');
+                        if (nonEmpty.length < 2) continue;
+                        const hit = nonEmpty.filter(c => kws.some(k => c.toLowerCase().includes(k))).length;
+                        const sc = hit * 10 + nonEmpty.length;
+                        if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+                    }
+                    this.uploadRaporHeaderRow = bestIdx;
+                    this.ubahBarisHeaderUploadRapor();
+                },
+                ubahBarisHeaderUploadRapor() {
+                    const header = (this.uploadRaporActiveRows[this.uploadRaporHeaderRow] || []);
+                    const used = new Set();
+                    const findCol = (patterns) => {
+                        for (const p of patterns) {
+                            for (let i = 0; i < header.length; i++) {
+                                if (used.has(i)) continue;
+                                const h = String(header[i] || '').toLowerCase();
+                                if (h && h.includes(p)) { used.add(i); return i; }
+                            }
+                        }
+                        return null;
+                    };
+                    this.uploadRaporMap = {
+                        nama: findCol(['nama peserta didik', 'nama siswa', 'nama murid', 'peserta didik', 'siswa', 'nama']),
+                        nisnNis: findCol(['nisn / nis', 'nisn', 'nis']),
+                        mapel: findCol(['mata pelajaran', 'nama mapel', 'mapel', 'pelajaran']),
+                        nilai: findCol(['nilai akhir', 'nilai rapor', 'nilai', 'skor', 'na']),
+                        capaian2: findCol(['perlu bimbingan', 'capaian 2', 'bimbingan', 'pendampingan']),
+                        capaian1: findCol(['capaian dikuasai', 'capaian 1', 'dikuasai', 'capaian', 'deskripsi'])
+                    };
+                    this.uploadRaporExcluded = {};
+                    this.uploadRaporExpanded = {};
+                },
+                toggleAllUploadRapor(checked) {
+                    if (checked) { this.uploadRaporExcluded = {}; return; }
+                    const next = {};
+                    this.uploadRaporPreview.students.forEach(s => { next[s.key] = true; });
+                    this.uploadRaporExcluded = next;
+                },
+                toggleExpandUploadRapor(key) {
+                    this.uploadRaporExpanded[key] = !this.uploadRaporExpanded[key];
+                },
+                unduhContohUploadRapor() {
+                    if (!window.XLSX) return;
+                    const s1 = this.muridData[0]?.nama || 'Ahmad Fauzan Pratama';
+                    const rows = [
+                        { 'Nama Siswa': s1, 'NISN / NIS': '0124567891 / 202401', 'Mata Pelajaran': 'Bahasa Indonesia', 'Nilai Akhir': 85, 'Capaian Dikuasai': 'Mampu memahami bacaan sederhana dengan baik.', 'Capaian Perlu Bimbingan': 'Perlu bimbingan menulis kalimat sederhana.' },
+                        { 'Nama Siswa': s1, 'NISN / NIS': '0124567891 / 202401', 'Mata Pelajaran': 'Matematika', 'Nilai Akhir': 82, 'Capaian Dikuasai': 'Mampu melakukan penjumlahan dan pengurangan sederhana.', 'Capaian Perlu Bimbingan': 'Perlu latihan soal cerita sehari-hari.' },
+                        { 'Nama Siswa': 'Budi Santoso', 'NISN / NIS': '0135567899 / 202509', 'Mata Pelajaran': 'Pendidikan Pancasila', 'Nilai Akhir': 86, 'Capaian Dikuasai': 'Menunjukkan sikap disiplin dan toleransi di kelas.', 'Capaian Perlu Bimbingan': 'Perlu penguatan mengenal simbol sila Pancasila.' }
+                    ];
+                    const ws = window.XLSX.utils.json_to_sheet(rows);
+                    const wb = window.XLSX.utils.book_new();
+                    window.XLSX.utils.book_append_sheet(wb, ws, 'Nilai Rapor');
+                    window.XLSX.writeFile(wb, 'Contoh_Format_Upload_Nilai_Rapor.xlsx');
+                },
+                simpanUploadRapor() {
+                    const chosen = this.uploadRaporPreview.students.filter(s => !this.uploadRaporExcluded[s.key]);
+                    if (chosen.length === 0) {
+                        this.showToast('Pilih minimal 1 siswa pada pratinjau.', 'error');
+                        return;
+                    }
+                    let maxId = this.muridData.reduce((acc, s) => s.id > acc ? s.id : acc, 0);
+                    let added = 0, firstId = null;
+                    const sem = this.selectedSemesterRapor;
+                    const preset = this.jenjangPreset === 'SDLB' ? 'SDLB' : 'SMPLB';
+                    chosen.forEach(entry => {
+                        let st = entry.matchedStudentId ? this.muridData.find(x => x.id === entry.matchedStudentId) : null;
+                        if (!st) {
+                            maxId++;
+                            const parts = (entry.nisRaw || '').split('/').map(x => x.trim());
+                            st = { id: maxId, nama: entry.displayName, nisn: parts[0] || '', nis: parts[1] || '' };
+                            this.muridData.push(st);
+                            added++;
+                        }
+                        if (!firstId) firstId = st.id;
+                        if (!this.raporData[st.id] || !this.raporData[st.id].semesters) {
+                            this.raporData[st.id] = {
+                                identitas: {
+                                    nama: st.nama, nisn: st.nisn, nisnNis: [st.nisn, st.nis].filter(Boolean).join(' / ') || entry.nisRaw,
+                                    ttl: '', jk: '', agama: 'Islam', pendidikanSebelumnya: 'SDLB', alamat: '',
+                                    namaAyah: '', namaIbu: '', pekerjaanAyah: '', pekerjaanIbu: '',
+                                    alamatOrtuJalan: '', alamatOrtuKel: '', alamatOrtuKec: '', alamatOrtuKab: 'Pemalang', alamatOrtuProv: 'Jawa Tengah',
+                                    namaWali: '-', pekerjaanWali: '-', alamatWali: '-',
+                                    tempatDiterima: this.raporSekolah.tempatTanggalIdentitas.split(',')[0]?.trim() || 'Pemalang',
+                                    tanggalDiterima: this.raporSekolah.tanggalAwalMasuk || '14 Juli 2025'
+                                },
+                                semesters: {
+                                    '1': { mapel: this.getMapelTemplateByJenjang(preset), kokurikuler: '', ekstrakurikuler: [{ nama: 'Pramuka', keterangan: '' }], ketidakhadiran: { sakit: '0', ijin: '0', alpha: '0' }, keputusan: '' },
+                                    '2': { mapel: this.getMapelTemplateByJenjang(preset), kokurikuler: '', ekstrakurikuler: [{ nama: 'Pramuka', keterangan: '' }], ketidakhadiran: { sakit: '0', ijin: '0', alpha: '0' }, keputusan: 'Naik ke Kelas IX (Sembilan)' }
+                                }
+                            };
+                        }
+                        const curSem = this.raporData[st.id].semesters[sem];
+                        if (this.uploadRaporMergeMode === 'replace') {
+                            curSem.mapel = entry.subjects.map(sub => ({ nama: sub.nama, keyMapel: sub.nama, nilai: sub.nilai, capaian1: sub.capaian1, capaian2: sub.capaian2 }));
+                        } else {
+                            entry.subjects.forEach(sub => {
+                                const lower = sub.nama.toLowerCase();
+                                const idx = curSem.mapel.findIndex(m => m.nama.toLowerCase() === lower || (m.keyMapel && m.keyMapel.toLowerCase() === lower));
+                                if (idx >= 0) {
+                                    if (sub.nilai !== '') curSem.mapel[idx].nilai = sub.nilai;
+                                    if (sub.capaian1 !== '') curSem.mapel[idx].capaian1 = sub.capaian1;
+                                    if (sub.capaian2 !== '') curSem.mapel[idx].capaian2 = sub.capaian2;
+                                } else {
+                                    curSem.mapel.push({ nama: sub.nama, keyMapel: sub.nama, nilai: sub.nilai, capaian1: sub.capaian1, capaian2: sub.capaian2 });
+                                }
+                            });
+                        }
+                    });
+                    localStorage.setItem(this.getStorageKey('muridData'), JSON.stringify(this.muridData));
+                    this.simpanRapor(false);
+                    if (firstId) this.selectedSiswaRaporId = firstId;
+                    this.tutupModalUploadRapor();
+                    this.showToast(added > 0 ? 'Impor berhasil: ' + chosen.length + ' siswa (' + added + ' siswa baru ditambahkan).' : 'Impor berhasil untuk ' + chosen.length + ' siswa.', 'success');
                 }
             }
         }).mount('#app');
