@@ -558,6 +558,7 @@
                             <button @click="simpanRapor(true)" class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Simpan</button>
                             <button @click="simpanRaporPdf" :disabled="isExportingPdf" class="bg-red-700 hover:bg-red-800 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg">{{ isExportingPdf ? 'Menyusun PDF...' : 'Simpan PDF' }}</button>
                             <button @click="cetakRapor" :disabled="isPreparingPrint" class="bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg">{{ isPreparingPrint ? 'Menyiapkan Cetak...' : 'Cetak' }}</button>
+                            <button @click="hapusSemuaDataRapor" class="bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Hapus Semua Rapor</button>
                         </div>
                     </div>
 
@@ -1385,6 +1386,20 @@
                     }
                     const norm = v => String(v ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
                     const normKey = v => norm(v).toLowerCase();
+                    const extractIds = v => norm(v).split(/[\/,|]+/).map(x => x.trim()).filter(Boolean);
+                    const findStudent = (nama, nisRaw) => {
+                        const ids = extractIds(nisRaw);
+                        if (ids.length > 0) {
+                            const byId = this.muridData.find(s => {
+                                const sNisn = norm(s.nisn);
+                                const sNis = norm(s.nis);
+                                return ids.some(id => (sNisn && sNisn === id) || (sNis && sNis === id));
+                            });
+                            if (byId) return byId;
+                        }
+                        if (nama) return this.muridData.find(s => normKey(s.nama) === normKey(nama));
+                        return null;
+                    };
                     const mapStudents = new Map();
                     let totalSubjectRows = 0;
                     let lastNama = '', lastNis = '';
@@ -1397,11 +1412,23 @@
                         const nilaiRaw = m.nilai !== null ? norm(row[m.nilai]) : '';
                         const c1 = m.capaian1 !== null ? norm(row[m.capaian1]) : '';
                         const c2 = m.capaian2 !== null ? norm(row[m.capaian2]) : '';
-                        if (nama) { lastNama = nama; lastNis = nisRaw; }
-                        else if (this.uploadRaporCarryName && lastNama && (mapel || nilaiRaw || c1 || c2)) { nama = lastNama; if (!nisRaw) nisRaw = lastNis; }
+                        if (nama) {
+                            lastNama = nama;
+                            lastNis = nisRaw;
+                        } else if (nisRaw && nisRaw !== lastNis) {
+                            const byNis = findStudent('', nisRaw);
+                            if (byNis) {
+                                nama = byNis.nama;
+                                lastNama = nama;
+                                lastNis = nisRaw;
+                            }
+                        } else if (this.uploadRaporCarryName && lastNama && (mapel || nilaiRaw || c1 || c2)) {
+                            nama = lastNama;
+                            if (!nisRaw) nisRaw = lastNis;
+                        }
                         if (!nama || !mapel) continue;
 
-                        const matched = this.muridData.find(s => normKey(s.nama) === normKey(nama));
+                        const matched = findStudent(nama, nisRaw);
                         const key = matched ? 'id:' + matched.id : 'new:' + normKey(nama);
                         if (!mapStudents.has(key)) {
                             mapStudents.set(key, {
@@ -1458,10 +1485,42 @@
                     this.muridData = get('muridData', []);
                     this.raporData = get('raporData', {});
                     this.raporSekolah = { ...this.raporSekolah, ...get('raporSekolah', {}) };
+                    this.normalizeAllRaporMapel();
                     this.jadwalPelajaran = { Senin: [], Selasa: [], Rabu: [], Kamis: [], Jumat: [], ...get('jadwalPelajaran', {}) };
                     this.profilGuru = get('profilGuru', { nama: this.currentUsername, nip: '', jabatan: 'Wali Kelas VIII B', kota: 'Pemalang', ttdUrl: '' });
                     if (this.muridData.length > 0 && !this.selectedSiswaRaporId) this.selectedSiswaRaporId = this.muridData[0].id;
                     this.syncJurnalFromJadwal();
+                },
+                normalizeAllRaporMapel() {
+                    if (!this.raporData || typeof this.raporData !== 'object') return;
+                    const preset = this.jenjangPreset === 'SDLB' ? 'SDLB' : 'SMPLB';
+                    let changed = false;
+                    Object.values(this.raporData).forEach(bundle => {
+                        if (!bundle || !bundle.semesters) return;
+                        Object.values(bundle.semesters).forEach(semObj => {
+                            if (!semObj || !Array.isArray(semObj.mapel) || semObj.mapel.length === 0) return;
+                            const baseTemplate = this.getMapelTemplateByJenjang(preset);
+                            const extras = [];
+                            semObj.mapel.forEach(existing => {
+                                const tIdx = this.findTemplateMapelIndex(existing.nama, baseTemplate);
+                                if (tIdx >= 0) {
+                                    if (existing.nilai !== '' && existing.nilai !== undefined) baseTemplate[tIdx].nilai = existing.nilai;
+                                    if (existing.capaian1 !== '' && existing.capaian1 !== undefined) baseTemplate[tIdx].capaian1 = existing.capaian1;
+                                    if (existing.capaian2 !== '' && existing.capaian2 !== undefined) baseTemplate[tIdx].capaian2 = existing.capaian2;
+                                } else {
+                                    extras.push({ ...existing });
+                                }
+                            });
+                            const merged = [...baseTemplate, ...extras];
+                            if (JSON.stringify(semObj.mapel) !== JSON.stringify(merged)) {
+                                semObj.mapel = merged;
+                                changed = true;
+                            }
+                        });
+                    });
+                    if (changed) {
+                        localStorage.setItem(this.getStorageKey('raporData'), JSON.stringify(this.raporData));
+                    }
                 },
                 simpanSiswa() {
                     if (!this.formSiswa.nama.trim()) return this.showToast('Nama siswa wajib diisi!', 'error');
@@ -1664,11 +1723,11 @@
                             { nama: 'Pendidikan Pancasila', keyMapel: 'Pendidikan Pancasila', nilai: '', capaian1: '', capaian2: '' },
                             { nama: 'Bahasa Indonesia', keyMapel: 'Bahasa Indonesia', nilai: '', capaian1: '', capaian2: '' },
                             { nama: 'Matematika', keyMapel: 'Matematika', nilai: '', capaian1: '', capaian2: '' },
-                            { nama: 'Ilmu Pengetahuan Alam dan Sosial (IPAS)', keyMapel: 'IPA', nilai: '', capaian1: '', capaian2: '' },
+                            { nama: 'Ilmu Pengetahuan Alam dan Sosial (IPAS)', keyMapel: 'IPAS', nilai: '', capaian1: '', capaian2: '' },
                             { nama: 'Pendidikan Jasmani, Olahraga dan Kesehatan', keyMapel: 'PJOK', nilai: '', capaian1: '', capaian2: '' },
                             { nama: 'Seni Budaya', keyMapel: 'Seni Budaya', nilai: '', capaian1: '', capaian2: '' },
                             { nama: 'Program Khusus (Pengembangan Diri)', keyMapel: 'PKPBI', nilai: '', capaian1: '', capaian2: '' },
-                            { nama: 'Muatan Lokal (Bahasa Jawa)', keyMapel: 'Bahasa Jawa', nilai: '', capaian1: '', capaian2: '' }
+                            { nama: 'Mulok', keyMapel: 'Mulok', nilai: '', capaian1: '', capaian2: '' }
                         ];
                     }
                     return [
@@ -1682,9 +1741,43 @@
                         { nama: 'Pendidikan Jasmani, Olahraga dan Kesehatan', keyMapel: 'PJOK', nilai: '', capaian1: '', capaian2: '' },
                         { nama: 'Seni Budaya', keyMapel: 'Seni Budaya', nilai: '', capaian1: '', capaian2: '' },
                         { nama: 'Program Khusus (Pengembangan Diri)', keyMapel: 'PKPBI', nilai: '', capaian1: '', capaian2: '' },
-                        { nama: 'Muatan Lokal (Bahasa Jawa)', keyMapel: 'Bahasa Jawa', nilai: '', capaian1: '', capaian2: '' },
-                        { nama: 'Keterampilan Pilihan (Tata Rias)', keyMapel: 'Keterampilan', nilai: '', capaian1: '', capaian2: '' }
+                        { nama: 'Mulok', keyMapel: 'Mulok', nilai: '', capaian1: '', capaian2: '' },
+                        { nama: 'Keterampilan Pilihan', keyMapel: 'Keterampilan', nilai: '', capaian1: '', capaian2: '' }
                     ];
+                },
+                findTemplateMapelIndex(rawName, templateList) {
+                    const s = String(rawName || '').toLowerCase().replace(/\s+/g, ' ').trim();
+                    if (!s) return -1;
+                    let idx = templateList.findIndex(m => m.nama.toLowerCase() === s || (m.keyMapel && m.keyMapel.toLowerCase() === s));
+                    if (idx >= 0) return idx;
+                    const aliasRules = [
+                        { match: /agama|pabp|budi pekerti/, target: 'pendidikan agama dan budi pekerti' },
+                        { match: /pancasila|ppkn|pkn/, target: 'pendidikan pancasila' },
+                        { match: /bahasa indonesia|b\.?\s*indo/, target: 'bahasa indonesia' },
+                        { match: /matematika|mtk/, target: 'matematika' },
+                        { match: /\bipas\b|ilmu pengetahuan alam dan sosial/, target: 'ilmu pengetahuan alam dan sosial (ipas)' },
+                        { match: /\bipa\b|ilmu pengetahuan alam/, target: 'ilmu pengetahuan alam' },
+                        { match: /\bips\b|ilmu pengetahuan sosial/, target: 'ilmu pengetahuan sosial' },
+                        { match: /bahasa inggris|b\.?\s*inggris/, target: 'bahasa inggris' },
+                        { match: /jasmani|pjok|penjas|olahraga/, target: 'pendidikan jasmani, olahraga dan kesehatan' },
+                        { match: /seni budaya|sbdp|seni/, target: 'seni budaya' },
+                        { match: /program khusus|pengembangan diri|pkpbi|prosus/, target: 'program khusus (pengembangan diri)' },
+                        { match: /mulok|muatan lokal|bahasa jawa|b\.?\s*jawa/, target: 'mulok' },
+                        { match: /keterampilan|tata boga|tata rias|tata busana|vokasi|pilihan/, target: 'keterampilan pilihan' }
+                    ];
+                    for (const rule of aliasRules) {
+                        if (rule.match.test(s)) {
+                            const tIdx = templateList.findIndex(m => m.nama.toLowerCase() === rule.target);
+                            if (tIdx >= 0) return tIdx;
+                        }
+                    }
+                    return -1;
+                },
+                hapusSemuaDataRapor() {
+                    if (!confirm('Yakin ingin menghapus SEMUA data rapor seluruh murid? Data nilai, capaian, dan identitas rapor semua murid akan dikosongkan.')) return;
+                    this.raporData = {};
+                    localStorage.setItem(this.getStorageKey('raporData'), JSON.stringify(this.raporData));
+                    this.showToast('Semua data rapor murid berhasil dikosongkan.', 'success');
                 },
                 terapkanMapelSdlb() {
                     if (!this.currentRaporSem) return;
@@ -2230,11 +2323,22 @@
                     const header = (this.uploadRaporActiveRows[this.uploadRaporHeaderRow] || []);
                     const used = new Set();
                     const findCol = (patterns) => {
+                        const normH = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
                         for (const p of patterns) {
+                            const pLow = p.toLowerCase();
+                            const esc = pLow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                            const wordRe = new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`);
                             for (let i = 0; i < header.length; i++) {
                                 if (used.has(i)) continue;
-                                const h = String(header[i] || '').toLowerCase();
-                                if (h && h.includes(p)) { used.add(i); return i; }
+                                const h = normH(header[i]);
+                                if (h && wordRe.test(h)) { used.add(i); return i; }
+                            }
+                            if (pLow.length >= 4) {
+                                for (let i = 0; i < header.length; i++) {
+                                    if (used.has(i)) continue;
+                                    const h = normH(header[i]);
+                                    if (h && h.includes(pLow)) { used.add(i); return i; }
+                                }
                             }
                         }
                         return null;
@@ -2310,21 +2414,39 @@
                             };
                         }
                         const curSem = this.raporData[st.id].semesters[sem];
-                        if (this.uploadRaporMergeMode === 'replace') {
-                            curSem.mapel = entry.subjects.map(sub => ({ nama: sub.nama, keyMapel: sub.nama, nilai: sub.nilai, capaian1: sub.capaian1, capaian2: sub.capaian2 }));
-                        } else {
-                            entry.subjects.forEach(sub => {
-                                const lower = sub.nama.toLowerCase();
-                                const idx = curSem.mapel.findIndex(m => m.nama.toLowerCase() === lower || (m.keyMapel && m.keyMapel.toLowerCase() === lower));
-                                if (idx >= 0) {
-                                    if (sub.nilai !== '') curSem.mapel[idx].nilai = sub.nilai;
-                                    if (sub.capaian1 !== '') curSem.mapel[idx].capaian1 = sub.capaian1;
-                                    if (sub.capaian2 !== '') curSem.mapel[idx].capaian2 = sub.capaian2;
+                        const baseTemplate = this.getMapelTemplateByJenjang(preset);
+                        const extras = [];
+                        if (this.uploadRaporMergeMode !== 'replace' && Array.isArray(curSem.mapel)) {
+                            curSem.mapel.forEach(existing => {
+                                const tIdx = this.findTemplateMapelIndex(existing.nama, baseTemplate);
+                                if (tIdx >= 0) {
+                                    if (existing.nilai !== '') baseTemplate[tIdx].nilai = existing.nilai;
+                                    if (existing.capaian1 !== '') baseTemplate[tIdx].capaian1 = existing.capaian1;
+                                    if (existing.capaian2 !== '') baseTemplate[tIdx].capaian2 = existing.capaian2;
                                 } else {
-                                    curSem.mapel.push({ nama: sub.nama, keyMapel: sub.nama, nilai: sub.nilai, capaian1: sub.capaian1, capaian2: sub.capaian2 });
+                                    extras.push({ ...existing });
                                 }
                             });
                         }
+                        entry.subjects.forEach(sub => {
+                            const tIdx = this.findTemplateMapelIndex(sub.nama, baseTemplate);
+                            if (tIdx >= 0) {
+                                if (sub.nilai !== '') baseTemplate[tIdx].nilai = sub.nilai;
+                                if (sub.capaian1 !== '') baseTemplate[tIdx].capaian1 = sub.capaian1;
+                                if (sub.capaian2 !== '') baseTemplate[tIdx].capaian2 = sub.capaian2;
+                            } else {
+                                const lower = sub.nama.toLowerCase().trim();
+                                const eIdx = extras.findIndex(m => m.nama.toLowerCase().trim() === lower);
+                                if (eIdx >= 0) {
+                                    if (sub.nilai !== '') extras[eIdx].nilai = sub.nilai;
+                                    if (sub.capaian1 !== '') extras[eIdx].capaian1 = sub.capaian1;
+                                    if (sub.capaian2 !== '') extras[eIdx].capaian2 = sub.capaian2;
+                                } else {
+                                    extras.push({ nama: sub.nama, keyMapel: sub.nama, nilai: sub.nilai, capaian1: sub.capaian1, capaian2: sub.capaian2 });
+                                }
+                            }
+                        });
+                        curSem.mapel = [...baseTemplate, ...extras];
                     });
                     localStorage.setItem(this.getStorageKey('muridData'), JSON.stringify(this.muridData));
                     this.simpanRapor(false);
