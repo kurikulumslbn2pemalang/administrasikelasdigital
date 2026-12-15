@@ -827,14 +827,14 @@
                                     </tbody>
                                 </table>
 
-                                <table v-if="currentRaporSem.kokurikuler.trim()" class="w-full table-fixed border-collapse border border-black mb-3.5 text-[10.5px] break-inside-avoid pdf-cut-point">
+                                <table v-if="currentRaporSem.kokurikuler.trim()" class="w-full table-fixed border-collapse border border-black mb-3.5 text-[13.5px] leading-[1.4] break-inside-avoid pdf-cut-point">
                                     <tbody>
                                         <tr class="bg-slate-100 font-bold"><td class="border border-black px-2 py-1.5">Kokurikuler</td></tr>
                                         <tr><td class="border border-black px-2 py-1.5 whitespace-pre-line break-words">{{ currentRaporSem.kokurikuler }}</td></tr>
                                     </tbody>
                                 </table>
 
-                                <table v-if="visibleRaporEkskul.length > 0" class="w-full table-fixed border-collapse border border-black mb-3.5 text-[10.5px] break-inside-avoid pdf-cut-point">
+                                <table v-if="visibleRaporEkskul.length > 0" class="w-full table-fixed border-collapse border border-black mb-3.5 text-[13.5px] leading-[1.4] break-inside-avoid pdf-cut-point">
                                     <thead>
                                         <tr class="bg-slate-100 font-bold text-center">
                                             <th class="border border-black px-1.5 py-1.5 w-[6%]">No</th>
@@ -853,7 +853,7 @@
 
                                 <div class="w-full break-inside-avoid pdf-cut-point">
                                     <div class="w-full flex items-stretch gap-5 mb-5">
-                                        <table class="w-[70mm] shrink-0 border-collapse border border-black text-[10.5px]">
+                                        <table class="w-[70mm] shrink-0 border-collapse border border-black text-[13.5px] leading-[1.4]">
                                             <tbody>
                                                 <tr class="bg-slate-100 font-bold"><td class="border border-black px-2 py-1.5" colspan="2">Ketidakhadiran</td></tr>
                                                 <tr><td class="border border-black px-2 py-1 w-[58%]">Sakit</td><td class="border border-black px-2 py-1 tabular-nums">: {{ currentRaporSem.ketidakhadiran.sakit || '0' }} hari</td></tr>
@@ -861,15 +861,16 @@
                                                 <tr><td class="border border-black px-2 py-1">Tanpa Keterangan</td><td class="border border-black px-2 py-1 tabular-nums">: {{ currentRaporSem.ketidakhadiran.alpha || '0' }} hari</td></tr>
                                             </tbody>
                                         </table>
-                                        <div v-if="selectedSemesterRapor === '2' && currentRaporSem.keputusan.trim()" class="flex-1 border border-black p-3 text-[10.5px]">
+                                        <div v-if="selectedSemesterRapor === '2' && currentRaporSem.keputusan.trim()" class="flex-1 border border-black p-3 text-[13.5px] leading-[1.4]">
                                             <p class="font-bold mb-1">Keputusan :</p>
                                             <p>Berdasarkan pencapaian seluruh kompetensi, peserta didik dinyatakan :</p>
                                             <p class="font-bold mt-1">{{ currentRaporSem.keputusan }}</p>
                                         </div>
                                     </div>
+                                </div>
 
-                                    <div class="w-full pt-1">
-                                        <div class="flex justify-between items-start text-[11px]">
+                                <div class="w-full pt-1 break-inside-avoid pdf-cut-point">
+                                        <div class="flex justify-between items-start text-[13.5px]">
                                             <div class="w-[68mm]">
                                                 <p>Mengetahui,</p>
                                                 <p>Orang Tua / Wali</p>
@@ -886,7 +887,7 @@
                                                 <p class="tabular-nums">NIP. {{ raporSekolah.nipWaliKelas || '-' }}</p>
                                             </div>
                                         </div>
-                                        <div class="text-center text-[11px] mt-5">
+                                        <div class="text-center text-[13.5px] mt-5">
                                             <p>Mengetahui,</p>
                                             <p>Kepala Sekolah</p>
                                             <div class="h-12"></div>
@@ -1970,7 +1971,7 @@
                             const scale = canvas.width / pageWidthPx;
                             const a4HeightInCanvasPx = (A4_HEIGHT_MM / A4_WIDTH_MM) * canvas.width;
                             const marginInCanvasPx = (MARGIN_MM / A4_WIDTH_MM) * canvas.width;
-                            const contentBottomCanvasPx = maxChildBottomCssPx > 0 ? Math.min(canvas.height, Math.ceil(maxChildBottomCssPx * scale) + 2) : canvas.height;
+                            const contentBottomCanvasPx = maxChildBottomCssPx > 0 ? Math.min(canvas.height, Math.ceil(maxChildBottomCssPx * scale) + 8) : canvas.height;
                             if (contentBottomCanvasPx <= a4HeightInCanvasPx - marginInCanvasPx) {
                                 if (!isFirstPdfPage) pdf.addPage('a4', 'portrait');
                                 isFirstPdfPage = false;
