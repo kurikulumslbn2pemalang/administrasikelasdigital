@@ -2039,6 +2039,13 @@
                     if (!firestoreDb || !this.authUser) return;
                     this.cloudSyncStatus = 'Memuat data...';
                     try {
+                        if (!this.isAdminUser) {
+                            await firestoreDb.collection('guru').doc(this.authUser.uid).set({
+                                username: this.displayUsername,
+                                email: this.authUser.email || '',
+                                updatedAt: new Date().toISOString()
+                            }, { merge: true });
+                        }
                         const doc = await firestoreDb.collection('guru').doc(this.authUser.uid).collection('data').doc('utama').get();
                         if (doc.exists) {
                             const d = doc.data();
