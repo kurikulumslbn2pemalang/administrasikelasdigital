@@ -14,9 +14,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <style>
         [v-cloak] {
             display: none !important;
@@ -139,61 +136,6 @@
 </head>
 <body class="bg-slate-100 font-sans text-slate-800">
     <div id="app" v-cloak>
-
-        <!-- MODAL WAJIB GANTI PASSWORD -->
-        <div v-if="authUser && mustChangePassword" class="fixed inset-0 z-[9998] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-6">
-                <h2 class="text-lg font-bold text-slate-900">Wajib Ganti Password</h2>
-                <p class="text-xs text-slate-500 mt-1 mb-4">Anda masih menggunakan password bawaan. Silakan buat password pribadi baru (minimal 6 karakter).</p>
-                <form @submit.prevent="submitNewPassword" class="space-y-3.5">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
-                        <input v-model="changePassForm.newPass" type="password" required minlength="6" placeholder="Minimal 6 karakter" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ulangi Password Baru</label>
-                        <input v-model="changePassForm.confirmPass" type="password" required minlength="6" placeholder="Ketik ulang password baru" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                    <p v-if="changePassError" class="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{{ changePassError }}</p>
-                    <button type="submit" :disabled="changePassLoading" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition">
-                        {{ changePassLoading ? 'Menyimpan...' : 'Simpan Password Baru' }}
-                    </button>
-                </form>
-            </div>
-        </div>
-
-        <!-- BAR STATUS AKUN & SYNC -->
-        <div v-if="authUser" class="bg-slate-900 text-white text-xs px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 no-print">
-            <div class="flex items-center gap-2">
-                <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span>Akun: <strong class="font-semibold">{{ displayUsername }}</strong></span>
-                <span v-if="cloudSyncStatus" class="text-slate-300">• {{ cloudSyncStatus }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-                <button v-if="isAdminUser" @click="showAdminModal = true" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-600 text-slate-900 font-semibold transition">Panel Admin</button>
-                <button @click="syncToCloud(true)" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 transition">Sync Sekarang</button>
-                <button @click="logoutUser" class="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 transition">Keluar</button>
-            </div>
-        </div>
-
-        <!-- MODAL PANEL ADMIN (RESET PASSWORD) -->
-        <div v-if="showAdminModal && isAdminUser" class="fixed inset-0 z-[9997] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6">
-                <div class="flex items-center justify-between mb-3">
-                    <h3 class="text-base font-bold text-slate-900">Panel Admin — Reset Password Guru</h3>
-                    <button @click="showAdminModal = false" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
-                </div>
-                <p class="text-xs text-slate-600 mb-3">Untuk mereset password guru yang lupa ke password bawaan, buka <strong>Firebase Console → Authentication → Users</strong>, lalu hapus atau reset user terkait.</p>
-                <div class="space-y-2.5">
-                    <label class="block text-xs font-semibold text-slate-700">Tandai Username untuk Reset Password</label>
-                    <div class="flex gap-2">
-                        <input v-model.trim="adminResetUsername" type="text" placeholder="Username guru (misal: tedjo)" class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                        <button @click="flagUserForReset" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg">Tandai</button>
-                    </div>
-                    <p v-if="adminResetMsg" class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{{ adminResetMsg }}</p>
-                </div>
-            </div>
-        </div>
         <!-- PAGE LOGIN -->
         <div v-if="!isLoggedIn" class="min-h-screen flex items-center justify-center lg:justify-end p-4 lg:pr-10 xl:pr-20 2xl:pr-28 bg-gradient-to-br from-slate-100 via-slate-50 to-blue-50 lg:bg-[#f5f8f7] lg:bg-[url('./login-bg.jpg')] lg:bg-cover lg:bg-left lg:bg-no-repeat">
             <div class="bg-white/95 backdrop-blur-sm p-6 sm:p-7 rounded-2xl shadow-xl shadow-slate-300/60 w-full max-w-sm xl:max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto border border-slate-200/80">
@@ -210,7 +152,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Akses</label>
-                        <input type="password" v-model="loginPin" placeholder="Masukkan password / PIN" class="w-full border border-slate-300 rounded-lg p-2.5 text-center text-base font-bold tracking-widest focus:ring-2 focus:ring-blue-600 bg-white outline-none" required autofocus>
+                        <input type="password" v-model="loginPin" maxlength="4" placeholder="••••" class="w-full border border-slate-300 rounded-lg p-2.5 text-center text-base font-bold tracking-widest focus:ring-2 focus:ring-blue-600 bg-white outline-none" required autofocus>
                     </div>
                     <p v-if="loginError" class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2 font-medium text-center">{{ loginError }}</p>
                     <button type="submit" class="w-full bg-gradient-to-r from-blue-600 via-teal-500 to-orange-400 hover:opacity-95 text-white font-semibold py-2.5 rounded-lg transition text-sm shadow-sm">
@@ -239,176 +181,6 @@
         </div>
 
         <!-- PAGE UTAMA -->
-        <!-- DASHBOARD ADMIN -->
-        <div v-else-if="isAdminUser" class="min-h-screen bg-slate-100 p-4 md:p-6 no-print">
-            <div class="max-w-6xl mx-auto space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                    <div>
-                        <h1 class="text-xl font-bold text-slate-900">Dashboard Admin — Rekap Data Guru &amp; Siswa</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Kelola data siswa per guru, tambah/edit identitas siswa, dan tandai reset password.</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button @click="loadAdminGuruList" :disabled="adminLoading" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold rounded-lg transition">
-                            {{ adminLoading ? 'Memuat...' : 'Refresh Data' }}
-                        </button>
-                        <button @click="showAdminModal = true" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-semibold rounded-lg transition">
-                            Reset Password Guru
-                        </button>
-                    </div>
-                </div>
-
-                <!-- RINGKASAN -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                        <div class="text-xs font-semibold text-slate-500">Total Akun Guru Terdata</div>
-                        <div class="text-2xl font-extrabold text-slate-900 mt-1">{{ adminGuruList.length }}</div>
-                    </div>
-                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                        <div class="text-xs font-semibold text-slate-500">Total Seluruh Siswa</div>
-                        <div class="text-2xl font-extrabold text-blue-600 mt-1">{{ adminTotalSiswa }}</div>
-                    </div>
-                </div>
-
-                <!-- DAFTAR GURU -->
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-                        <h2 class="text-sm font-bold text-slate-900">Daftar Guru &amp; Jumlah Siswa</h2>
-                    </div>
-                    <div v-if="adminLoading" class="p-8 text-center text-sm text-slate-500">Memuat data guru dari Firebase...</div>
-                    <div v-else-if="adminGuruList.length === 0" class="p-8 text-center text-sm text-slate-500">Belum ada data guru yang tersinkron ke Firestore.</div>
-                    <div v-else class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
-                                <tr>
-                                    <th class="px-4 py-3 font-semibold">Username</th>
-                                    <th class="px-4 py-3 font-semibold">Email Akun</th>
-                                    <th class="px-4 py-3 font-semibold">Total Siswa</th>
-                                    <th class="px-4 py-3 font-semibold">Terakhir Sync</th>
-                                    <th class="px-4 py-3 font-semibold text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                <tr v-for="g in adminGuruList" :key="g.uid" :class="adminSelectedGuru && adminSelectedGuru.uid === g.uid ? 'bg-blue-50/60' : 'hover:bg-slate-50'">
-                                    <td class="px-4 py-3 font-semibold text-slate-900">{{ g.username }}</td>
-                                    <td class="px-4 py-3 text-slate-600">{{ g.email }}</td>
-                                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">{{ g.muridData.length }} Siswa</span></td>
-                                    <td class="px-4 py-3 text-slate-500">{{ g.updatedAt ? new Date(g.updatedAt).toLocaleString('id-ID') : '-' }}</td>
-                                    <td class="px-4 py-3 text-right">
-                                        <button @click="adminSelectGuru(g)" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold transition">
-                                            Kelola Siswa
-                                        </button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- DETAIL & EDIT SISWA GURU TERPILIH -->
-                <div v-if="adminSelectedGuru" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
-                        <div>
-                            <h2 class="text-sm font-bold text-slate-900">Data Siswa: {{ adminSelectedGuru.username }} ({{ adminSelectedGuru.muridData.length }} Siswa)</h2>
-                            <p class="text-[11px] text-slate-500">Tambah atau ubah identitas siswa langsung ke database guru ini.</p>
-                        </div>
-                        <button @click="adminOpenAddStudent" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition">
-                            + Tambah Siswa ke Guru Ini
-                        </button>
-                    </div>
-                    <div v-if="adminSelectedGuru.muridData.length === 0" class="p-8 text-center text-sm text-slate-500">Belum ada data siswa pada guru ini.</div>
-                    <div v-else class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
-                                <tr>
-                                    <th class="px-4 py-2.5 font-semibold">No</th>
-                                    <th class="px-4 py-2.5 font-semibold">Nama Siswa</th>
-                                    <th class="px-4 py-2.5 font-semibold">NISN / NIS</th>
-                                    <th class="px-4 py-2.5 font-semibold">L/P</th>
-                                    <th class="px-4 py-2.5 font-semibold">TTL</th>
-                                    <th class="px-4 py-2.5 font-semibold">Alamat</th>
-                                    <th class="px-4 py-2.5 font-semibold">Orang Tua</th>
-                                    <th class="px-4 py-2.5 font-semibold text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                <tr v-for="(m, idx) in adminSelectedGuru.muridData" :key="idx" class="hover:bg-slate-50">
-                                    <td class="px-4 py-2.5 text-slate-500">{{ idx + 1 }}</td>
-                                    <td class="px-4 py-2.5 font-semibold text-slate-900">{{ m.nama || '-' }}</td>
-                                    <td class="px-4 py-2.5 text-slate-600 tabular-nums">{{ m.nisnNis || '-' }}</td>
-                                    <td class="px-4 py-2.5 text-slate-600">{{ m.jk || '-' }}</td>
-                                    <td class="px-4 py-2.5 text-slate-600">{{ [m.tempatLahir, m.tanggalLahir].filter(Boolean).join(', ') || '-' }}</td>
-                                    <td class="px-4 py-2.5 text-slate-600">{{ m.alamat || '-' }}</td>
-                                    <td class="px-4 py-2.5 text-slate-600">{{ [m.namaAyah, m.namaIbu].filter(Boolean).join(' / ') || '-' }}</td>
-                                    <td class="px-4 py-2.5 text-right">
-                                        <button @click="adminOpenEditStudent(idx, m)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-semibold">Edit</button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- MODAL TAMBAH / EDIT SISWA ADMIN -->
-            <div v-if="adminShowStudentModal" class="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-                <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-base font-bold text-slate-900">{{ adminEditStudentIdx === -1 ? 'Tambah Siswa Baru' : 'Edit Data Siswa' }}</h3>
-                        <button @click="adminShowStudentModal = false" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
-                    </div>
-                    <form @submit.prevent="adminSaveStudent" class="space-y-3 text-xs">
-                        <div>
-                            <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap Siswa *</label>
-                            <input v-model.trim="adminStudentForm.nama" type="text" required class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block font-semibold text-slate-700 mb-1">NISN / NIS</label>
-                                <input v-model.trim="adminStudentForm.nisnNis" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                            </div>
-                            <div>
-                                <label class="block font-semibold text-slate-700 mb-1">Jenis Kelamin</label>
-                                <select v-model="adminStudentForm.jk" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                                    <option value="L">Laki-laki (L)</option>
-                                    <option value="P">Perempuan (P)</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block font-semibold text-slate-700 mb-1">Tempat Lahir</label>
-                                <input v-model.trim="adminStudentForm.tempatLahir" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                            </div>
-                            <div>
-                                <label class="block font-semibold text-slate-700 mb-1">Tanggal Lahir</label>
-                                <input v-model.trim="adminStudentForm.tanggalLahir" type="text" placeholder="Contoh: 12 Mei 2012" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block font-semibold text-slate-700 mb-1">Alamat</label>
-                            <input v-model.trim="adminStudentForm.alamat" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block font-semibold text-slate-700 mb-1">Nama Ayah</label>
-                                <input v-model.trim="adminStudentForm.namaAyah" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                            </div>
-                            <div>
-                                <label class="block font-semibold text-slate-700 mb-1">Nama Ibu</label>
-                                <input v-model.trim="adminStudentForm.namaIbu" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                            </div>
-                        </div>
-                        <div class="pt-2 flex justify-end gap-2">
-                            <button type="button" @click="adminShowStudentModal = false" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold">Batal</button>
-                            <button type="submit" :disabled="adminSavingStudent" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg font-semibold">
-                                {{ adminSavingStudent ? 'Menyimpan...' : 'Simpan ke Cloud Guru' }}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
         <div v-else class="min-h-screen flex flex-col md:flex-row bg-slate-100">
             <!-- MOBILE TOP BAR -->
             <div class="no-print md:hidden flex items-center justify-between bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-30">
@@ -1168,85 +940,7 @@
                 </div>
 
                 <!-- TAB 9: PENGATURAN -->
-                <div v-if="activeTab === 'arsip'" class="space-y-6">
-                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                            <div>
-                                <h2 class="text-base font-bold text-slate-900">Arsip Rapor Online (Firebase)</h2>
-                                <p class="text-xs text-slate-500">Simpan dan buka kembali data rapor berdasarkan Tahun Pelajaran secara online.</p>
-                            </div>
-                            <button @click="loadArsipFirebase" :disabled="arsipLoading" class="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-50">
-                                {{ arsipLoading ? 'Memuat...' : 'Muat Ulang Arsip' }}
-                            </button>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-lg border border-slate-200">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun Pelajaran</label>
-                                <input v-model="arsipForm.tahunPelajaran" type="text" :placeholder="raporSekolah.tahunPelajaran || '2025/2026'" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas</label>
-                                <input v-model="arsipForm.kelas" type="text" :placeholder="raporSekolah.kelas || 'VIII B'" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan (Opsional)</label>
-                                <input v-model="arsipForm.catatan" type="text" placeholder="Misal: Semester Genap" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-                            </div>
-                            <div class="flex items-end">
-                                <button @click="simpanArsipFirebase" :disabled="arsipSaving" class="w-full px-4 py-2 text-sm font-semibold rounded-lg bg-blue-900 hover:bg-blue-800 text-white disabled:opacity-50">
-                                    {{ arsipSaving ? 'Menyimpan...' : 'Simpan ke Arsip' }}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                            <h3 class="text-sm font-bold text-slate-900">Daftar Arsip Tersimpan ({{ arsipList.length }})</h3>
-                            <input v-model="arsipFilter" type="text" placeholder="Cari tahun pelajaran / kelas..." class="w-full sm:w-64 px-3 py-1.5 text-sm border border-slate-300 rounded-lg">
-                        </div>
-
-                        <div v-if="arsipLoading" class="py-8 text-center text-sm text-slate-500">Memuat data arsip dari Firebase...</div>
-                        <div v-else-if="arsipList.length === 0" class="py-8 text-center text-sm text-slate-500">Belum ada arsip tersimpan di Firebase.</div>
-                        <div v-else class="overflow-x-auto">
-                            <table class="w-full text-sm text-left border-collapse">
-                                <thead>
-                                    <tr class="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
-                                        <th class="py-2.5 px-3">Tahun Pelajaran</th>
-                                        <th class="py-2.5 px-3">Kelas</th>
-                                        <th class="py-2.5 px-3">Siswa</th>
-                                        <th class="py-2.5 px-3">Catatan</th>
-                                        <th class="py-2.5 px-3">Disimpan</th>
-                                        <th class="py-2.5 px-3 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-for="item in arsipList.filter(a => !arsipFilter || (a.tahunPelajaran + ' ' + a.kelas + ' ' + (a.catatan || '')).toLowerCase().includes(arsipFilter.toLowerCase()))" :key="item.id" class="border-b border-slate-100 hover:bg-slate-50">
-                                        <td class="py-2.5 px-3 font-semibold text-slate-900">{{ item.tahunPelajaran || '-' }}</td>
-                                        <td class="py-2.5 px-3">{{ item.kelas || '-' }}</td>
-                                        <td class="py-2.5 px-3">{{ item.jumlahSiswa || 0 }} siswa</td>
-                                        <td class="py-2.5 px-3 text-slate-600">{{ item.catatan || '-' }}</td>
-                                        <td class="py-2.5 px-3 text-xs text-slate-500">{{ item.savedAt ? new Date(item.savedAt).toLocaleString('id-ID') : '-' }}</td>
-                                        <td class="py-2.5 px-3 text-right space-x-2 whitespace-nowrap">
-                                            <button @click="muatArsipFirebase(item)" class="px-2.5 py-1 text-xs font-semibold rounded bg-emerald-600 hover:bg-emerald-700 text-white">Buka / Muat</button>
-                                            <button @click="hapusArsipFirebase(item)" class="px-2.5 py-1 text-xs font-semibold rounded bg-rose-600 hover:bg-rose-700 text-white">Hapus</button>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
                 <div v-if="activeTab === 'pengaturan'" class="max-w-xl space-y-4">
-                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-2.5">
-                        <h3 class="text-sm font-bold text-slate-900">Pulihkan Data Lokal Lama</h3>
-                        <p class="text-xs text-slate-500">Jika sebelumnya pernah input data dengan username berbeda di browser ini, klik tombol di bawah untuk menarik data lama ke akun saat ini dan menyinkronkannya ke Cloud.</p>
-                        <button @click="pulihkanDataLokal" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-semibold rounded-lg transition">
-                            Pulihkan Data Lokal Lama
-                        </button>
-                    </div>
                     <h2 class="text-lg font-bold text-slate-900">Pengaturan Profil Guru &amp; Tanda Tangan</h2>
                     <div class="space-y-3 bg-slate-50 p-5 rounded-xl border border-slate-200 text-sm">
                         <div><label class="block text-xs font-semibold mb-1">Nama Guru &amp; Gelar</label><input type="text" v-model="profilGuru.nama" @input="simpanProfil" class="w-full border p-2 rounded-lg bg-white"></div>
@@ -1459,26 +1153,6 @@
 
     <script>
         const { createApp } = Vue;
-        const firebaseConfig = {
-            apiKey: "AIzaSyA_ZOjChucgCXt7GmPUFOBeJiZ8DR62Zvk",
-            authDomain: "administrasi-kelas-e-rapor-slb.firebaseapp.com",
-            projectId: "administrasi-kelas-e-rapor-slb",
-            storageBucket: "administrasi-kelas-e-rapor-slb.firebasestorage.app",
-            messagingSenderId: "605964193286",
-            appId: "1:605964193286:web:2cad42b1eee6df1ec3fd87",
-            measurementId: "G-MQ7472TTM1"
-        };
-        if (typeof firebase !== 'undefined' && !firebase.apps.length) {
-            firebase.initializeApp(firebaseConfig);
-        }
-        const firestoreDb = typeof firebase !== 'undefined' ? firebase.firestore() : null;
-        const firebaseAuth = typeof firebase !== 'undefined' ? firebase.auth() : null;
-        if (firebaseAuth && typeof firebase !== 'undefined' && firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
-            firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch((err) => {
-                console.warn('Gagal mengatur session persistence:', err);
-            });
-        }
-
         createApp({
             data() {
                 const now = new Date();
@@ -1490,27 +1164,6 @@
                     'PKPBI', 'Bahasa Jawa', 'Keterampilan', 'Kokurikuler', 'Pramuka'
                 ];
                 return {
-                    authUser: null,
-                    authReady: false,
-                    authLoading: false,
-                    authError: '',
-                    loginForm: { username: '', password: '' },
-                    mustChangePassword: false,
-                    changePassForm: { newPass: '', confirmPass: '' },
-                    changePassError: '',
-                    changePassLoading: false,
-                    cloudSyncStatus: '',
-                    cloudSyncTimer: null,
-                    showAdminModal: false,
-                    adminResetUsername: '',
-                    adminResetMsg: '',
-                    adminGuruList: [],
-                    adminLoading: false,
-                    adminSelectedGuru: null,
-                    adminShowStudentModal: false,
-                    adminEditStudentIdx: -1,
-                    adminStudentForm: { nama: '', nisnNis: '', jk: 'L', tempatLahir: '', tanggalLahir: '', alamat: '', namaAyah: '', namaIbu: '' },
-                    adminSavingStudent: false,
                     sidebarOpen: false,
                     navTabs: [
                         { key: 'absensi_harian', label: 'Presensi Harian' },
@@ -1520,7 +1173,6 @@
                         { key: 'rekap_jurnal', label: 'Rekap Jurnal' },
                         { key: 'input_nilai', label: 'Input Nilai' },
                         { key: 'rapor', label: 'Rapor Siswa' },
-                        { key: 'arsip', label: 'Arsip Rapor' },
                         { key: 'data_siswa', label: 'Data Siswa' },
                         { key: 'pengaturan', label: 'Pengaturan' }
                     ],
@@ -1536,11 +1188,6 @@
                     loginUsername: '',
                     loginPin: '',
                     loginError: '',
-                    arsipList: [],
-                    arsipLoading: false,
-                    arsipSaving: false,
-                    arsipFilter: '',
-                    arsipForm: { tahunPelajaran: '', kelas: '', catatan: '' },
                     activeTab: 'rapor',
                     selectedDateAbsensi: today,
                     selectedDateJurnal: today,
@@ -1610,44 +1257,8 @@
             mounted() {
                 this.updateTime();
                 setInterval(this.updateTime, 1000);
-                const syncKeys = ['muridData', 'raporData', 'raporSekolah', 'nilaiData', 'absensiData', 'jurnalData', 'jadwalPelajaran', 'selectedMapelByDate'];
-                syncKeys.forEach((key) => {
-                    this.$watch(key, () => {
-                        if (!this._skipCloudSync && this.authUser && !this.isAdminUser) {
-                            this.scheduleCloudSync();
-                        }
-                    }, { deep: true });
-                });
-                if (firebaseAuth) {
-                    firebaseAuth.onAuthStateChanged(async (user) => {
-                        this.authUser = user;
-                        this.authReady = true;
-                        if (user) {
-                            this.currentUsername = user.email ? user.email.replace('@sch.id', '') : '';
-                            this.loadUserData();
-                            this.isLoggedIn = true;
-                            if (this.isAdminUser) {
-                                await this.loadAdminGuruList();
-                            } else {
-                                await this.loadFromCloud();
-                            }
-                        }
-                    });
-                } else {
-                    this.authReady = true;
-                }
             },
             computed: {
-                displayUsername() {
-                    if (!this.authUser || !this.authUser.email) return '';
-                    return this.authUser.email.replace('@sch.id', '');
-                },
-                isAdminUser() {
-                    return !!(this.authUser && (this.authUser.email === 'mohammadtrihatmodjo@gmail.com' || this.authUser.email === 'admin@sch.id'));
-                },
-                adminTotalSiswa() {
-                    return (this.adminGuruList || []).reduce((sum, g) => sum + (Array.isArray(g.muridData) ? g.muridData.length : 0), 0);
-                },
                 salamWaktu() {
                     const hour = new Date().getHours();
                     if (hour >= 3 && hour < 11) return 'Selamat Pagi';
@@ -1856,386 +1467,19 @@
                 getStorageKey(prefix) {
                     return prefix + '_' + this.currentUsername.toLowerCase().trim().replace(/\s+/g, '_');
                 },
-                async login() {
-                    const uname = this.loginUsername.trim();
-                    const rawPass = String(this.loginPin || '');
-                    if (!uname || !rawPass) {
-                        this.loginError = 'Username dan password/PIN wajib diisi.';
-                        return;
-                    }
-                    if (!firebaseAuth) {
-                        this.loginError = 'Firebase Auth belum siap.';
-                        return;
-                    }
-                    this.loginError = '';
-                    this.authLoading = true;
-                    try {
-                        const email = this.toAuthEmail(uname);
-                        const authPass = this.toAuthPass(rawPass);
-                        await firebaseAuth.signInWithEmailAndPassword(email, authPass);
-                        const isDefaultPass = (typeof btoa === 'function' && btoa(rawPass) === 'MjIzMw==');
-                        this.mustChangePassword = isDefaultPass && email !== 'admin@sch.id' && email !== 'mohammadtrihatmodjo@gmail.com';
-                        this.currentUsername = uname;
+                login() {
+                    if (this.loginPin === '2233' && this.loginUsername.trim() !== '') {
+                        this.currentUsername = this.loginUsername.trim();
                         this.loadUserData();
                         this.isLoggedIn = true;
+                        this.loginError = '';
                         this.loginPin = '';
-                    } catch (err) {
-                        if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
-                            this.loginError = 'Username atau password/PIN salah.';
-                        } else {
-                            this.loginError = 'Gagal masuk: ' + (err.message || err);
-                        }
-                    } finally {
-                        this.authLoading = false;
+                    } else {
+                        this.loginError = 'PIN salah atau username kosong.';
                     }
                 },
-                async logout() {
-                    this.isLoggedIn = false;
-                    this.currentUsername = '';
-                    await this.logoutUser();
-                },
-                toAuthEmail(username) {
-                    const raw = String(username || '').trim().toLowerCase();
-                    if (!raw) return '';
-                    if (raw.includes('@')) return raw.replace(/\s+/g, '');
-                    const clean = raw.replace(/[^a-z0-9._-]/g, '');
-                    return clean ? `${clean}@sch.id` : '';
-                },
-                toAuthPass(pass) {
-                    const p = String(pass || '');
-                    return p.length < 6 ? p + '00' : p;
-                },
-                async loginWithUsername() {
-                    if (!firebaseAuth) return;
-                    this.authError = '';
-                    this.authLoading = true;
-                    try {
-                        const email = this.toAuthEmail(this.loginForm.username);
-                        const rawPass = this.loginForm.password;
-                        const authPass = this.toAuthPass(rawPass);
-                        await firebaseAuth.signInWithEmailAndPassword(email, authPass);
-                        const isDefaultPass = (typeof btoa === 'function' && btoa(rawPass) === 'MjIzMw==');
-                        this.mustChangePassword = isDefaultPass && email !== 'admin@sch.id' && email !== 'mohammadtrihatmodjo@gmail.com';
-                        this.loginForm.password = '';
-                    } catch (err) {
-                        if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
-                            this.authError = 'Username atau password salah.';
-                        } else {
-                            this.authError = 'Gagal masuk: ' + (err.message || err);
-                        }
-                    } finally {
-                        this.authLoading = false;
-                    }
-                },
-                async submitNewPassword() {
-                    if (!firebaseAuth || !firebaseAuth.currentUser) return;
-                    this.changePassError = '';
-                    if (this.changePassForm.newPass.length < 6) {
-                        this.changePassError = 'Password baru minimal 6 karakter.';
-                        return;
-                    }
-                    if (this.changePassForm.newPass !== this.changePassForm.confirmPass) {
-                        this.changePassError = 'Konfirmasi password tidak cocok.';
-                        return;
-                    }
-                    this.changePassLoading = true;
-                    try {
-                        await firebaseAuth.currentUser.updatePassword(this.changePassForm.newPass);
-                        this.mustChangePassword = false;
-                        this.changePassForm = { newPass: '', confirmPass: '' };
-                        this.showToast('Password baru berhasil disimpan.', 'success');
-                    } catch (err) {
-                        this.changePassError = 'Gagal mengganti password: ' + (err.message || err);
-                    } finally {
-                        this.changePassLoading = false;
-                    }
-                },
-                async logoutUser() {
-                    if (!firebaseAuth) return;
-                    await firebaseAuth.signOut();
-                    this.mustChangePassword = false;
-                    this.cloudSyncStatus = '';
-                },
-                async flagUserForReset() {
-                    if (!firestoreDb || !this.adminResetUsername) return;
-                    const uname = this.adminResetUsername.trim().toLowerCase();
-                    try {
-                        await firestoreDb.collection('reset_requests').doc(uname).set({
-                            username: uname,
-                            requestedAt: new Date().toISOString(),
-                            by: 'admin'
-                        });
-                        this.adminResetMsg = `Username "${uname}" ditandai. Silakan reset passwordnya di Firebase Console → Authentication.`;
-                        this.adminResetUsername = '';
-                    } catch (err) {
-                        this.adminResetMsg = 'Gagal menandai: ' + (err.message || err);
-                    }
-                },
-                async loadAdminGuruList() {
-                    if (!firestoreDb || !this.isAdminUser) return;
-                    this.adminLoading = true;
-                    try {
-                        const snap = await firestoreDb.collection('guru').get();
-                        const list = [];
-                        for (const doc of snap.docs) {
-                            const meta = doc.data() || {};
-                            const dataSnap = await firestoreDb.collection('guru').doc(doc.id).collection('data').doc('utama').get();
-                            const dataObj = dataSnap.exists ? (dataSnap.data() || {}) : {};
-                            list.push({
-                                uid: doc.id,
-                                username: meta.username || (meta.email ? meta.email.replace('@sch.id', '') : doc.id),
-                                email: meta.email || '-',
-                                updatedAt: dataObj.updatedAt || meta.updatedAt || '',
-                                muridData: Array.isArray(dataObj.muridData) ? dataObj.muridData : []
-                            });
-                        }
-                        this.adminGuruList = list;
-                        if (this.adminSelectedGuru) {
-                            const updated = list.find(x => x.uid === this.adminSelectedGuru.uid);
-                            this.adminSelectedGuru = updated || null;
-                        }
-                    } catch (err) {
-                        console.error('Admin load error:', err);
-                        this.showToast('Gagal memuat rekap guru: ' + (err.message || err), 'error');
-                    } finally {
-                        this.adminLoading = false;
-                    }
-                },
-                adminSelectGuru(g) {
-                    this.adminSelectedGuru = g;
-                },
-                adminOpenAddStudent() {
-                    this.adminEditStudentIdx = -1;
-                    this.adminStudentForm = { nama: '', nisnNis: '', jk: 'L', tempatLahir: '', tanggalLahir: '', alamat: '', namaAyah: '', namaIbu: '' };
-                    this.adminShowStudentModal = true;
-                },
-                adminOpenEditStudent(idx, m) {
-                    this.adminEditStudentIdx = idx;
-                    this.adminStudentForm = {
-                        nama: m.nama || '',
-                        nisnNis: m.nisnNis || '',
-                        jk: m.jk || 'L',
-                        tempatLahir: m.tempatLahir || '',
-                        tanggalLahir: m.tanggalLahir || '',
-                        alamat: m.alamat || '',
-                        namaAyah: m.namaAyah || '',
-                        namaIbu: m.namaIbu || ''
-                    };
-                    this.adminShowStudentModal = true;
-                },
-                async adminSaveStudent() {
-                    if (!firestoreDb || !this.adminSelectedGuru) return;
-                    this.adminSavingStudent = true;
-                    try {
-                        const updatedMurid = [...this.adminSelectedGuru.muridData];
-                        if (this.adminEditStudentIdx === -1) {
-                            updatedMurid.push({ ...this.adminStudentForm });
-                        } else {
-                            updatedMurid[this.adminEditStudentIdx] = { ...updatedMurid[this.adminEditStudentIdx], ...this.adminStudentForm };
-                        }
-                        const nowIso = new Date().toISOString();
-                        await firestoreDb.collection('guru').doc(this.adminSelectedGuru.uid).collection('data').doc('utama').set({
-                            muridData: updatedMurid,
-                            updatedAt: nowIso
-                        }, { merge: true });
-                        this.adminSelectedGuru.muridData = updatedMurid;
-                        this.adminSelectedGuru.updatedAt = nowIso;
-                        this.adminShowStudentModal = false;
-                        this.showToast('Data siswa berhasil disimpan ke cloud guru.', 'success');
-                    } catch (err) {
-                        this.showToast('Gagal menyimpan data siswa: ' + (err.message || err), 'error');
-                    } finally {
-                        this.adminSavingStudent = false;
-                    }
-                },
-                async loadFromCloud() {
-                    if (!firestoreDb || !this.authUser) return;
-                    this._skipCloudSync = true;
-                    this.cloudSyncStatus = 'Memuat data...';
-                    try {
-                        if (!this.isAdminUser) {
-                            await firestoreDb.collection('guru').doc(this.authUser.uid).set({
-                                username: this.displayUsername,
-                                email: this.authUser.email || '',
-                                updatedAt: new Date().toISOString()
-                            }, { merge: true });
-                        }
-                        const doc = await firestoreDb.collection('guru').doc(this.authUser.uid).collection('data').doc('utama').get();
-                        if (doc.exists) {
-                            const d = doc.data();
-                            if (d.muridData) this.muridData = d.muridData;
-                            if (d.raporData) this.raporData = d.raporData;
-                            if (d.raporSekolah) this.raporSekolah = d.raporSekolah;
-                            if (d.nilaiData) this.nilaiData = d.nilaiData;
-                            if (d.absensiData) this.absensiData = d.absensiData;
-                            if (d.jurnalData) this.jurnalData = d.jurnalData;
-                            if (d.jadwalPelajaran) this.jadwalPelajaran = d.jadwalPelajaran;
-                            if (d.selectedMapelByDate) this.selectedMapelByDate = d.selectedMapelByDate;
-                            this.cloudSyncStatus = 'Tersimpan di Cloud';
-                        } else {
-                            // Migrasi otomatis data lokal yang sudah ada ke cloud
-                            await this.syncToCloud(false);
-                        }
-                    } catch (err) {
-                        console.error('Cloud load error:', err);
-                        this.cloudSyncStatus = 'Offline (Lokal)';
-                    } finally {
-                        this.$nextTick(() => { this._skipCloudSync = false; });
-                    }
-                },
-                scheduleCloudSync() {
-                    if (!this.authUser || !firestoreDb) return;
-                    this.cloudSyncStatus = 'Menyimpan...';
-                    clearTimeout(this.cloudSyncTimer);
-                    this.cloudSyncTimer = setTimeout(() => this.syncToCloud(false), 1800);
-                },
-                async syncToCloud(manual = false) {
-                    if (!firestoreDb || !this.authUser || this.isAdminUser) return;
-                    this.cloudSyncStatus = 'Menyimpan...';
-                    try {
-                        const nowIso = new Date().toISOString();
-                        await firestoreDb.collection('guru').doc(this.authUser.uid).set({
-                            username: this.displayUsername,
-                            email: this.authUser.email || '',
-                            updatedAt: nowIso
-                        }, { merge: true });
-                        await firestoreDb.collection('guru').doc(this.authUser.uid).collection('data').doc('utama').set({
-                            muridData: this.muridData,
-                            raporData: this.raporData,
-                            raporSekolah: this.raporSekolah,
-                            nilaiData: this.nilaiData,
-                            absensiData: this.absensiData,
-                            jurnalData: this.jurnalData,
-                            jadwalPelajaran: this.jadwalPelajaran,
-                            selectedMapelByDate: this.selectedMapelByDate,
-                            updatedAt: nowIso
-                        }, { merge: true });
-                        this.cloudSyncStatus = 'Tersimpan di Cloud';
-                        if (manual) this.showToast('Data berhasil disinkronkan ke Cloud.', 'success');
-                    } catch (err) {
-                        console.error('Cloud sync error:', err);
-                        this.cloudSyncStatus = 'Gagal Sync';
-                        if (manual) this.showToast('Gagal sync: ' + (err.message || err), 'error');
-                    }
-                },
-                async pulihkanDataLokal() {
-                    const found = [];
-                    for (let i = 0; i < localStorage.length; i++) {
-                        const k = localStorage.key(i);
-                        if (k && k.startsWith('muridData_')) {
-                            const suffix = k.slice('muridData_'.length);
-                            try {
-                                const arr = JSON.parse(localStorage.getItem(k) || '[]');
-                                if (Array.isArray(arr) && arr.length > 0) {
-                                    found.push({ suffix, count: arr.length });
-                                }
-                            } catch (_) {}
-                        }
-                    }
-                    if (found.length === 0) {
-                        this.showToast('Tidak ada data lokal lama yang ditemukan di browser ini.', 'error');
-                        return;
-                    }
-                    const currentSuffix = this.currentUsername.toLowerCase().trim().replace(/\s+/g, '_');
-                    const target = found.find(x => x.suffix !== currentSuffix) || found[0];
-                    const getOld = (prefix, fb) => {
-                        try {
-                            const raw = localStorage.getItem(`${prefix}_${target.suffix}`);
-                            return raw ? JSON.parse(raw) : fb;
-                        } catch (_) { return fb; }
-                    };
-                    this.muridData = getOld('muridData', this.muridData);
-                    this.raporData = getOld('raporData', this.raporData);
-                    this.raporSekolah = getOld('raporSekolah', this.raporSekolah);
-                    this.nilaiData = getOld('nilaiData', this.nilaiData);
-                    this.absensiData = getOld('absensiData', this.absensiData);
-                    this.jurnalData = getOld('jurnalData', this.jurnalData);
-                    this.jadwalPelajaran = getOld('jadwalPelajaran', this.jadwalPelajaran);
-                    this.selectedMapelByDate = getOld('selectedMapelByDate', this.selectedMapelByDate);
-                    await this.syncToCloud(true);
-                    this.showToast(`Data dari "${target.suffix}" (${target.count} siswa) berhasil dipulihkan!`, 'success');
-                },
-                async loadArsipFirebase() {
-                    if (!firestoreDb) return;
-                    this.arsipLoading = true;
-                    try {
-                        const snap = await firestoreDb.collection('arsip_rapor').orderBy('savedAt', 'desc').get();
-                        this.arsipList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                    } catch (err) {
-                        console.error('Gagal memuat arsip Firebase:', err);
-                        this.showToast('Gagal memuat arsip dari Firebase: ' + (err.message || err), 'error');
-                    } finally {
-                        this.arsipLoading = false;
-                    }
-                },
-                async simpanArsipFirebase() {
-                    if (!firestoreDb) return this.showToast('Firebase belum siap.', 'error');
-                    const tahun = (this.arsipForm.tahunPelajaran || this.raporSekolah.tahunPelajaran || '').trim();
-                    if (!tahun) return this.showToast('Tahun Pelajaran wajib diisi!', 'error');
-                    const kelas = (this.arsipForm.kelas || this.raporSekolah.kelas || '').trim();
-                    this.arsipSaving = true;
-                    try {
-                        await firestoreDb.collection('arsip_rapor').add({
-                            username: this.currentUsername || '',
-                            tahunPelajaran: tahun,
-                            kelas: kelas,
-                            fase: this.raporSekolah.fase || '',
-                            catatan: (this.arsipForm.catatan || '').trim(),
-                            jumlahSiswa: Array.isArray(this.muridData) ? this.muridData.length : 0,
-                            savedAt: new Date().toISOString(),
-                            muridData: JSON.stringify(this.muridData || []),
-                            raporData: JSON.stringify(this.raporData || {}),
-                            raporSekolah: JSON.stringify(this.raporSekolah || {}),
-                            nilaiData: JSON.stringify(this.nilaiData || {})
-                        });
-                        this.arsipForm.catatan = '';
-                        this.showToast('Arsip berhasil disimpan ke Firebase!');
-                        await this.loadArsipFirebase();
-                    } catch (err) {
-                        console.error('Gagal menyimpan arsip Firebase:', err);
-                        this.showToast('Gagal menyimpan ke Firebase: ' + (err.message || err), 'error');
-                    } finally {
-                        this.arsipSaving = false;
-                    }
-                },
-                muatArsipFirebase(item) {
-                    if (!confirm(`Muat arsip Tahun Pelajaran "${item.tahunPelajaran}" (${item.kelas || '-'})? Data rapor & siswa yang sedang aktif akan diganti.`)) return;
-                    try {
-                        const murid = item.muridData ? JSON.parse(item.muridData) : [];
-                        const rapor = item.raporData ? JSON.parse(item.raporData) : {};
-                        const sekolah = item.raporSekolah ? JSON.parse(item.raporSekolah) : {};
-                        const nilai = item.nilaiData ? JSON.parse(item.nilaiData) : {};
-                        this.muridData = murid;
-                        this.raporData = rapor;
-                        this.raporSekolah = { ...this.raporSekolah, ...sekolah };
-                        this.nilaiData = nilai;
-                        localStorage.setItem(this.getStorageKey('muridData'), JSON.stringify(this.muridData));
-                        localStorage.setItem(this.getStorageKey('raporData'), JSON.stringify(this.raporData));
-                        localStorage.setItem(this.getStorageKey('raporSekolah'), JSON.stringify(this.raporSekolah));
-                        localStorage.setItem(this.getStorageKey('nilaiData'), JSON.stringify(this.nilaiData));
-                        this.normalizeAllRaporMapel();
-                        if (this.muridData.length > 0) this.selectedSiswaRaporId = this.muridData[0].id;
-                        this.activeTab = 'rapor';
-                        this.showToast(`Arsip ${item.tahunPelajaran} berhasil dimuat!`);
-                    } catch (err) {
-                        console.error('Gagal memuat data arsip:', err);
-                        this.showToast('Data arsip tidak valid.', 'error');
-                    }
-                },
-                async hapusArsipFirebase(item) {
-                    if (!firestoreDb) return;
-                    if (!confirm(`Hapus arsip Tahun Pelajaran "${item.tahunPelajaran}" (${item.kelas || '-'}) dari Firebase?`)) return;
-                    try {
-                        await firestoreDb.collection('arsip_rapor').doc(item.id).delete();
-                        this.arsipList = this.arsipList.filter(a => a.id !== item.id);
-                        this.showToast('Arsip berhasil dihapus.');
-                    } catch (err) {
-                        console.error('Gagal menghapus arsip Firebase:', err);
-                        this.showToast('Gagal menghapus arsip: ' + (err.message || err), 'error');
-                    }
-                },
+                logout() { this.isLoggedIn = false; this.currentUsername = ''; },
                 loadUserData() {
-                    this._skipCloudSync = true;
                     const get = (k, fb) => { const r = localStorage.getItem(this.getStorageKey(k)); return r ? JSON.parse(r) : fb; };
                     this.absensiData = get('absensiData', {});
                     this.jurnalData = get('jurnalData', {});
@@ -2249,8 +1493,6 @@
                     this.profilGuru = get('profilGuru', { nama: this.currentUsername, nip: '', jabatan: 'Wali Kelas VIII B', kota: 'Pemalang', ttdUrl: '' });
                     if (this.muridData.length > 0 && !this.selectedSiswaRaporId) this.selectedSiswaRaporId = this.muridData[0].id;
                     this.syncJurnalFromJadwal();
-                    this.loadArsipFirebase();
-                    this.$nextTick(() => { this._skipCloudSync = false; });
                 },
                 normalizeAllRaporMapel() {
                     if (!this.raporData || typeof this.raporData !== 'object') return;
