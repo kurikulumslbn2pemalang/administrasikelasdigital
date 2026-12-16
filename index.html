@@ -1240,6 +1240,13 @@
                 </div>
 
                 <div v-if="activeTab === 'pengaturan'" class="max-w-xl space-y-4">
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-2.5">
+                        <h3 class="text-sm font-bold text-slate-900">Pulihkan Data Lokal Lama</h3>
+                        <p class="text-xs text-slate-500">Jika sebelumnya pernah input data dengan username berbeda di browser ini, klik tombol di bawah untuk menarik data lama ke akun saat ini dan menyinkronkannya ke Cloud.</p>
+                        <button @click="pulihkanDataLokal" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-semibold rounded-lg transition">
+                            Pulihkan Data Lokal Lama
+                        </button>
+                    </div>
                     <h2 class="text-lg font-bold text-slate-900">Pengaturan Profil Guru &amp; Tanda Tangan</h2>
                     <div class="space-y-3 bg-slate-50 p-5 rounded-xl border border-slate-200 text-sm">
                         <div><label class="block text-xs font-semibold mb-1">Nama Guru &amp; Gelar</label><input type="text" v-model="profilGuru.nama" @input="simpanProfil" class="w-full border p-2 rounded-lg bg-white"></div>
@@ -1875,9 +1882,11 @@
                     await this.logoutUser();
                 },
                 toAuthEmail(username) {
-                    const clean = String(username || '').trim().toLowerCase().replace(/\s+/g, '');
-                    if (!clean) return '';
-                    return clean.includes('@') ? clean : `${clean}@sch.id`;
+                    const raw = String(username || '').trim().toLowerCase();
+                    if (!raw) return '';
+                    if (raw.includes('@')) return raw.replace(/\s+/g, '');
+                    const clean = raw.replace(/[^a-z0-9._-]/g, '');
+                    return clean ? `${clean}@sch.id` : '';
                 },
                 toAuthPass(pass) {
                     const p = String(pass || '');
@@ -2085,6 +2094,43 @@
                         this.cloudSyncStatus = 'Gagal Sync';
                         if (manual) this.showToast('Gagal sync: ' + (err.message || err), 'error');
                     }
+                },
+                async pulihkanDataLokal() {
+                    const found = [];
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith('muridData_')) {
+                            const suffix = k.slice('muridData_'.length);
+                            try {
+                                const arr = JSON.parse(localStorage.getItem(k) || '[]');
+                                if (Array.isArray(arr) && arr.length > 0) {
+                                    found.push({ suffix, count: arr.length });
+                                }
+                            } catch (_) {}
+                        }
+                    }
+                    if (found.length === 0) {
+                        this.showToast('Tidak ada data lokal lama yang ditemukan di browser ini.', 'error');
+                        return;
+                    }
+                    const currentSuffix = this.currentUsername.toLowerCase().trim().replace(/\s+/g, '_');
+                    const target = found.find(x => x.suffix !== currentSuffix) || found[0];
+                    const getOld = (prefix, fb) => {
+                        try {
+                            const raw = localStorage.getItem(`${prefix}_${target.suffix}`);
+                            return raw ? JSON.parse(raw) : fb;
+                        } catch (_) { return fb; }
+                    };
+                    this.muridData = getOld('muridData', this.muridData);
+                    this.raporData = getOld('raporData', this.raporData);
+                    this.raporSekolah = getOld('raporSekolah', this.raporSekolah);
+                    this.nilaiData = getOld('nilaiData', this.nilaiData);
+                    this.absensiData = getOld('absensiData', this.absensiData);
+                    this.jurnalData = getOld('jurnalData', this.jurnalData);
+                    this.jadwalPelajaran = getOld('jadwalPelajaran', this.jadwalPelajaran);
+                    this.selectedMapelByDate = getOld('selectedMapelByDate', this.selectedMapelByDate);
+                    await this.syncToCloud(true);
+                    this.showToast(`Data dari "${target.suffix}" (${target.count} siswa) berhasil dipulihkan!`, 'success');
                 },
                 async loadArsipFirebase() {
                     if (!firestoreDb) return;
