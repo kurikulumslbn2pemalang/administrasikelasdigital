@@ -1473,6 +1473,11 @@
         }
         const firestoreDb = typeof firebase !== 'undefined' ? firebase.firestore() : null;
         const firebaseAuth = typeof firebase !== 'undefined' ? firebase.auth() : null;
+        if (firebaseAuth && typeof firebase !== 'undefined' && firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
+            firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch((err) => {
+                console.warn('Gagal mengatur session persistence:', err);
+            });
+        }
 
         createApp({
             data() {
@@ -1605,6 +1610,14 @@
             mounted() {
                 this.updateTime();
                 setInterval(this.updateTime, 1000);
+                const syncKeys = ['muridData', 'raporData', 'raporSekolah', 'nilaiData', 'absensiData', 'jurnalData', 'jadwalPelajaran', 'selectedMapelByDate'];
+                syncKeys.forEach((key) => {
+                    this.$watch(key, () => {
+                        if (!this._skipCloudSync && this.authUser && !this.isAdminUser) {
+                            this.scheduleCloudSync();
+                        }
+                    }, { deep: true });
+                });
                 if (firebaseAuth) {
                     firebaseAuth.onAuthStateChanged(async (user) => {
                         this.authUser = user;
@@ -2037,6 +2050,7 @@
                 },
                 async loadFromCloud() {
                     if (!firestoreDb || !this.authUser) return;
+                    this._skipCloudSync = true;
                     this.cloudSyncStatus = 'Memuat data...';
                     try {
                         if (!this.isAdminUser) {
@@ -2065,6 +2079,8 @@
                     } catch (err) {
                         console.error('Cloud load error:', err);
                         this.cloudSyncStatus = 'Offline (Lokal)';
+                    } finally {
+                        this.$nextTick(() => { this._skipCloudSync = false; });
                     }
                 },
                 scheduleCloudSync() {
@@ -2219,6 +2235,7 @@
                     }
                 },
                 loadUserData() {
+                    this._skipCloudSync = true;
                     const get = (k, fb) => { const r = localStorage.getItem(this.getStorageKey(k)); return r ? JSON.parse(r) : fb; };
                     this.absensiData = get('absensiData', {});
                     this.jurnalData = get('jurnalData', {});
@@ -2233,6 +2250,7 @@
                     if (this.muridData.length > 0 && !this.selectedSiswaRaporId) this.selectedSiswaRaporId = this.muridData[0].id;
                     this.syncJurnalFromJadwal();
                     this.loadArsipFirebase();
+                    this.$nextTick(() => { this._skipCloudSync = false; });
                 },
                 normalizeAllRaporMapel() {
                     if (!this.raporData || typeof this.raporData !== 'object') return;
