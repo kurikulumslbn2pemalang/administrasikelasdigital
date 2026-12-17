@@ -2053,12 +2053,32 @@
                             const meta = doc.data() || {};
                             const dataSnap = await firestoreDb.collection('guru').doc(doc.id).collection('data').doc('utama').get();
                             const dataObj = dataSnap.exists ? (dataSnap.data() || {}) : {};
+                            const raporData = (dataObj.raporData && typeof dataObj.raporData === 'object') ? dataObj.raporData : {};
+                            const rawMurid = Array.isArray(dataObj.muridData) ? dataObj.muridData : [];
+                            const enrichedMurid = rawMurid.map(m => {
+                                const byId = m.id && raporData[m.id] ? raporData[m.id] : null;
+                                const byName = !byId && m.nama
+                                    ? Object.values(raporData).find(r => r?.identitas?.nama && r.identitas.nama.trim().toLowerCase() === m.nama.trim().toLowerCase())
+                                    : null;
+                                const ident = (byId || byName)?.identitas || {};
+                                const ttlParts = (!m.tempatLahir && !m.tanggalLahir && ident.ttl) ? String(ident.ttl).split(',') : [];
+                                return {
+                                    ...m,
+                                    nisnNis: m.nisnNis || ident.nisnNis || [m.nisn || ident.nisn, m.nis || ident.nis].filter(Boolean).join(' / ') || '',
+                                    jk: m.jk || ident.jk || '',
+                                    tempatLahir: m.tempatLahir || (ttlParts[0] ? ttlParts[0].trim() : ''),
+                                    tanggalLahir: m.tanggalLahir || (ttlParts.length > 1 ? ttlParts.slice(1).join(',').trim() : ''),
+                                    alamat: m.alamat || ident.alamat || '',
+                                    namaAyah: m.namaAyah || ident.namaAyah || '',
+                                    namaIbu: m.namaIbu || ident.namaIbu || ''
+                                };
+                            });
                             list.push({
                                 uid: doc.id,
                                 username: meta.username || (meta.email ? meta.email.replace('@sch.id', '') : doc.id),
                                 email: meta.email || '-',
                                 updatedAt: dataObj.updatedAt || meta.updatedAt || '',
-                                muridData: Array.isArray(dataObj.muridData) ? dataObj.muridData : []
+                                muridData: enrichedMurid
                             });
                         }
                         this.adminGuruList = list;
