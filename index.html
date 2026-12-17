@@ -1112,7 +1112,7 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr v-for="(ekskul, idx) in visibleRaporEkskul" :key="idx">
+                                        <tr v-for="(ekskul, idx) in visibleRaporEkskul" :key="idx" class="break-inside-avoid pdf-cut-point">
                                             <td class="border border-black px-1.5 py-1 text-center tabular-nums">{{ idx + 1 }}</td>
                                             <td class="border border-black px-2 py-1 break-words">{{ ekskul.nama }}</td>
                                             <td class="border border-black px-2 py-1 break-words">{{ ekskul.keterangan }}</td>
@@ -1143,14 +1143,14 @@
                                             <div class="w-[68mm]">
                                                 <p>Mengetahui,</p>
                                                 <p>Orang Tua / Wali</p>
-                                                <div class="h-12"></div>
+                                                <div class="h-20"></div>
                                                 <p>( ........................................ )</p>
                                             </div>
                                             <div class="w-[68mm]">
                                                 <p>{{ raporSekolah.tempatTanggalRapor }}</p>
                                                 <p>Wali Kelas</p>
-                                                <div class="h-12 flex items-center">
-                                                    <img v-if="profilGuru.ttdUrl" :src="profilGuru.ttdUrl" class="max-h-11 object-contain">
+                                                <div class="h-20 flex items-center">
+                                                    <img v-if="profilGuru.ttdUrl" :src="profilGuru.ttdUrl" class="max-h-20 object-contain">
                                                 </div>
                                                 <p class="font-bold underline">{{ raporSekolah.waliKelas }}</p>
                                                 <p class="tabular-nums">NIP. {{ raporSekolah.nipWaliKelas || '-' }}</p>
@@ -1159,7 +1159,7 @@
                                         <div class="text-center text-[13.5px] mt-5">
                                             <p>Mengetahui,</p>
                                             <p>Kepala Sekolah</p>
-                                            <div class="h-12"></div>
+                                            <div class="h-20"></div>
                                             <p class="font-bold underline">{{ raporSekolah.kepalaSekolah }}</p>
                                             <p class="tabular-nums">NIP. {{ raporSekolah.nipKepalaSekolah || '-' }}</p>
                                         </div>
