@@ -1295,7 +1295,14 @@
                         <div><label class="block text-xs font-semibold mb-1">NIP</label><input type="text" v-model="profilGuru.nip" @input="simpanProfil" class="w-full border p-2 rounded-lg bg-white"></div>
                         <div><label class="block text-xs font-semibold mb-1">Jabatan / Kelas</label><input type="text" v-model="profilGuru.jabatan" @input="simpanProfil" class="w-full border p-2 rounded-lg bg-white"></div>
                         <div><label class="block text-xs font-semibold mb-1">Kota / Kabupaten</label><input type="text" v-model="profilGuru.kota" @input="simpanProfil" class="w-full border p-2 rounded-lg bg-white"></div>
-                        <div><label class="block text-xs font-semibold mb-1">Upload Tanda Tangan (PNG/JPG)</label><input type="file" @change="uploadTTD" accept="image/*" class="w-full text-xs"></div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Upload Tanda Tangan (PNG/JPG)</label>
+                            <input type="file" @change="uploadTTD" accept="image/*" class="w-full text-xs">
+                            <div v-if="profilGuru.ttdUrl" class="mt-2 flex items-center gap-3">
+                                <img :src="profilGuru.ttdUrl" alt="Preview Tanda Tangan" class="h-12 border border-slate-200 rounded bg-white p-1 object-contain">
+                                <button type="button" @click="hapusTTD" class="bg-red-600 hover:bg-red-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs">Hapus Tanda Tangan</button>
+                            </div>
+                        </div>
                         <button @click="simpanProfil(true)" class="bg-blue-900 hover:bg-blue-800 text-white font-semibold px-5 py-2 rounded-lg text-xs">Simpan Pengaturan</button>
                     </div>
                 </div>
@@ -2777,6 +2784,11 @@
                     const r = new FileReader();
                     r.onload = ev => { this.profilGuru.ttdUrl = ev.target.result; this.simpanProfil(false); };
                     r.readAsDataURL(f);
+                },
+                hapusTTD() {
+                    this.profilGuru.ttdUrl = '';
+                    this.simpanProfil(false);
+                    this.showToast('Tanda tangan dihapus!', 'info');
                 },
                 isDayHoliday(day) {
                     return this.isHolidayOrWeekend(this.selectedMonth + '-' + String(day).padStart(2, '0'));
