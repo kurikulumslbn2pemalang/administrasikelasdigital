@@ -570,6 +570,46 @@
                     </div>
                 </div>
 
+                <!-- TAB: INPUT TP -->
+                <div v-if="activeTab === 'input_tp'">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 pb-4 border-b border-slate-200 gap-3">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Input Tujuan Pembelajaran (TP)</h2>
+                            <p class="text-sm text-slate-500">Semester {{ selectedSemesterTp }} · {{ selectedMapelTp }} ({{ getTpList(selectedSemesterTp, selectedMapelTp).length }}/12 TP)</p>
+                        </div>
+                        <div class="no-print flex flex-wrap items-center gap-2">
+                            <select v-model="selectedSemesterTp" class="border border-slate-300 rounded-lg p-2 text-sm bg-white font-semibold">
+                                <option value="1">Semester 1</option>
+                                <option value="2">Semester 2</option>
+                            </select>
+                            <select v-model="selectedMapelTp" class="border border-slate-300 rounded-lg p-2 text-sm bg-white font-semibold">
+                                <option v-for="m in daftarMapelGuruKelas" :key="m" :value="m">{{ m }}</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                        <strong>Catatan:</strong> Mapel <strong>Pendidikan Agama dan Budi Pekerti</strong> serta <strong>PJOK</strong> diinput dan dinilai mandiri oleh guru mapel masing-masing.
+                    </div>
+                    <div class="space-y-2.5 bg-slate-50/70 border border-slate-200 rounded-xl p-4">
+                        <div v-if="getTpList(selectedSemesterTp, selectedMapelTp).length === 0" class="text-xs text-slate-500 italic bg-white p-4 rounded-lg border border-dashed border-slate-300 text-center">
+                            Belum ada TP untuk {{ selectedMapelTp }} Semester {{ selectedSemesterTp }}. Tambahkan TP di bawah (maksimal 12 TP).
+                        </div>
+                        <div v-for="(tp, idx) in getTpList(selectedSemesterTp, selectedMapelTp)" :key="tp.id" class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-blue-900 bg-blue-100 px-2.5 py-2 rounded-lg w-16 text-center shrink-0">{{ tp.kode }}</span>
+                            <input type="text" v-model="tp.deskripsi" @change="simpanTpData(false)" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" placeholder="Deskripsi Tujuan Pembelajaran...">
+                            <button @click="hapusTp(selectedSemesterTp, selectedMapelTp, idx)" class="text-xs text-red-600 hover:underline font-semibold px-2">Hapus</button>
+                        </div>
+                        <div v-if="getTpList(selectedSemesterTp, selectedMapelTp).length < 12" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2">
+                            <input type="text" v-model="newTpText" @keyup.enter="tambahTp(selectedSemesterTp, selectedMapelTp)" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" placeholder="Ketik deskripsi TP baru (maks. 12 TP)...">
+                            <button @click="tambahTp(selectedSemesterTp, selectedMapelTp)" class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shrink-0">+ Tambah TP ({{ getTpList(selectedSemesterTp, selectedMapelTp).length }}/12)</button>
+                        </div>
+                        <p v-else class="text-xs font-semibold text-amber-700 pt-1">Batas maksimal 12 TP untuk semester ini telah tercapai.</p>
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                        <button @click="simpanTpData(true)" class="bg-blue-900 hover:bg-blue-800 text-white font-semibold px-5 py-2 rounded-lg text-xs">Simpan Daftar TP</button>
+                    </div>
+                </div>
+
                 <!-- TAB 2: JURNAL HARIAN -->
                 <div v-if="activeTab === 'jurnal_input'" ref="sectionPrintRef">
                     <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 gap-3 pb-4 border-b border-slate-200">
@@ -598,7 +638,11 @@
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-600 mb-1">Tujuan Pembelajaran (TP)</label>
-                                    <textarea v-model="getJurnal(selectedDateJurnal, mapel).tp" rows="3" class="no-print w-full p-2 border border-slate-300 rounded-lg text-sm" placeholder="Ketik Tujuan Pembelajaran..."></textarea>
+                                    <select v-if="getTpList(getSemesterByDate(selectedDateJurnal), mapel).length > 0" @change="e => { if (e.target.value) { getJurnal(selectedDateJurnal, mapel).tp = e.target.value; e.target.value = ''; } }" class="no-print w-full mb-1.5 p-1.5 border border-blue-200 bg-blue-50/50 rounded-lg text-xs text-slate-700 font-medium">
+                                        <option value="">-- Pilih TP Semester {{ getSemesterByDate(selectedDateJurnal) }} (Agar Terarah) --</option>
+                                        <option v-for="tp in getTpList(getSemesterByDate(selectedDateJurnal), mapel)" :key="tp.id" :value="tp.kode + ': ' + tp.deskripsi">{{ tp.kode }} - {{ tp.deskripsi }}</option>
+                                    </select>
+                                    <textarea v-model="getJurnal(selectedDateJurnal, mapel).tp" rows="3" class="no-print w-full p-2 border border-slate-300 rounded-lg text-sm" placeholder="Ketik atau pilih Tujuan Pembelajaran..."></textarea>
                                     <p class="hidden print:block text-sm whitespace-pre-line">{{ getJurnal(selectedDateJurnal, mapel).tp || '-' }}</p>
                                 </div>
                                 <div>
@@ -617,7 +661,7 @@
                             <div class="flex items-center gap-2">
                                 <select v-model="mapelTambahan" class="border border-slate-300 rounded-lg p-2 text-sm bg-white">
                                     <option value="">-- Tambah Mapel --</option>
-                                    <option v-for="m in daftarMapel" :key="m" :value="m">{{ m }}</option>
+                                    <option v-for="m in daftarMapelGuruKelas" :key="m" :value="m">{{ m }}</option>
                                 </select>
                                 <button @click="tambahMapelJurnal" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold px-3 py-2 rounded-lg text-xs">Tambah</button>
                             </div>
@@ -753,10 +797,31 @@
                                 <option value="2">Semester 2</option>
                             </select>
                             <select v-model="selectedMapelNilai" class="border border-slate-300 rounded-lg p-2 text-sm bg-white font-semibold">
-                                <option v-for="m in daftarMapel" :key="m" :value="m">{{ m }}</option>
+                                <option v-for="m in daftarMapelGuruKelas" :key="m" :value="m">{{ m }}</option>
                             </select>
                             <button @click="simpanSectionPdf('Nilai_' + selectedMapelNilai.replace(/\s+/g, '_') + '_SMT' + selectedSemesterNilai + '.pdf', 'landscape')" :disabled="isExportingPdf" class="bg-red-700 hover:bg-red-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Simpan PDF</button>
                             <button @click="cetakBagian('landscape')" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg">Cetak</button>
+                        </div>
+                    </div>
+                    <div class="no-print mb-5 border border-slate-200 rounded-xl bg-slate-50/70 p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Daftar TP Terdaftar · Semester {{ selectedSemesterNilai }} · {{ selectedMapelNilai }} ({{ getTpList(selectedSemesterNilai, selectedMapelNilai).length }}/12 TP)</h3>
+                                <p class="text-xs text-slate-500">Diambil dari menu <strong>Input TP</strong>. Agama &amp; PJOK dinilai mandiri oleh guru mapel.</p>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button @click="selectedSemesterTp = selectedSemesterNilai; selectedMapelTp = selectedMapelNilai; activeTab = 'input_tp'" class="text-xs font-semibold text-blue-900 bg-blue-100 hover:bg-blue-200 px-3 py-1.5 rounded-lg">Kelola di Input TP</button>
+                                <button @click="showTpPanel = !showTpPanel" class="text-xs font-semibold text-slate-600 hover:underline">{{ showTpPanel ? 'Sembunyikan' : 'Tampilkan' }}</button>
+                            </div>
+                        </div>
+                        <div v-if="showTpPanel" class="space-y-1.5">
+                            <div v-if="getTpList(selectedSemesterNilai, selectedMapelNilai).length === 0" class="text-xs text-slate-500 italic bg-white p-3 rounded-lg border border-dashed border-slate-300">
+                                Belum ada TP untuk {{ selectedMapelNilai }} Semester {{ selectedSemesterNilai }}. Silakan isi melalui menu <strong>Input TP</strong> di sebelah kiri.
+                            </div>
+                            <div v-for="tp in getTpList(selectedSemesterNilai, selectedMapelNilai)" :key="tp.id" class="flex items-start gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-200 text-xs">
+                                <span class="font-bold text-blue-900 shrink-0">{{ tp.kode }}:</span>
+                                <span class="text-slate-700">{{ tp.deskripsi }}</span>
+                            </div>
                         </div>
                     </div>
                     <div class="overflow-x-auto mb-4">
@@ -765,12 +830,18 @@
                                 <tr class="bg-slate-100 text-xs uppercase">
                                     <th class="p-2 border w-10">No</th>
                                     <th class="p-2 border text-left w-48">Nama Siswa</th>
-                                    <th class="p-2 border">UH 1</th>
-                                    <th class="p-2 border">UH 2</th>
-                                    <th class="p-2 border">UH 3</th>
-                                    <th class="p-2 border">UH 4</th>
-                                    <th class="p-2 border">UH 5</th>
-                                    <th class="p-2 border bg-slate-200">Rata UH</th>
+                                    <template v-if="getTpList(selectedSemesterNilai, selectedMapelNilai).length > 0">
+                                        <th v-for="tp in getTpList(selectedSemesterNilai, selectedMapelNilai)" :key="tp.id" :title="tp.deskripsi" class="p-2 border cursor-help">{{ tp.kode }}</th>
+                                        <th class="p-2 border bg-slate-200">Rata TP</th>
+                                    </template>
+                                    <template v-else>
+                                        <th class="p-2 border">UH 1</th>
+                                        <th class="p-2 border">UH 2</th>
+                                        <th class="p-2 border">UH 3</th>
+                                        <th class="p-2 border">UH 4</th>
+                                        <th class="p-2 border">UH 5</th>
+                                        <th class="p-2 border bg-slate-200">Rata UH</th>
+                                    </template>
                                     <th class="p-2 border">STS</th>
                                     <th class="p-2 border">{{ selectedSemesterNilai === '1' ? 'SAS' : 'ASAJ' }}</th>
                                     <th class="p-2 border bg-blue-900 text-white">NA</th>
@@ -780,11 +851,18 @@
                                 <tr v-for="(siswa, index) in muridData" :key="siswa.id">
                                     <td class="p-2 border">{{ index + 1 }}</td>
                                     <td class="p-2 border text-left font-semibold">{{ siswa.nama }}</td>
-                                    <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh1" class="w-14 border rounded p-1 text-center"></td>
-                                    <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh2" class="w-14 border rounded p-1 text-center"></td>
-                                    <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh3" class="w-14 border rounded p-1 text-center"></td>
-                                    <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh4" class="w-14 border rounded p-1 text-center"></td>
-                                    <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh5" class="w-14 border rounded p-1 text-center"></td>
+                                    <template v-if="getTpList(selectedSemesterNilai, selectedMapelNilai).length > 0">
+                                        <td v-for="tp in getTpList(selectedSemesterNilai, selectedMapelNilai)" :key="tp.id" class="p-1.5 border">
+                                            <input type="number" min="0" max="100" v-model="getNilai(siswa.id).tpNilai[tp.id]" class="w-14 border rounded p-1 text-center">
+                                        </td>
+                                    </template>
+                                    <template v-else>
+                                        <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh1" class="w-14 border rounded p-1 text-center"></td>
+                                        <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh2" class="w-14 border rounded p-1 text-center"></td>
+                                        <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh3" class="w-14 border rounded p-1 text-center"></td>
+                                        <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh4" class="w-14 border rounded p-1 text-center"></td>
+                                        <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).uh5" class="w-14 border rounded p-1 text-center"></td>
+                                    </template>
                                     <td class="p-2 border bg-slate-100 font-bold">{{ hitungRataUH(siswa.id) }}</td>
                                     <td class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).sts" class="w-14 border rounded p-1 text-center"></td>
                                     <td v-if="selectedSemesterNilai === '1'" class="p-1.5 border"><input type="number" min="0" max="100" v-model="getNilai(siswa.id).sas" class="w-14 border rounded p-1 text-center"></td>
@@ -894,8 +972,20 @@
                                         <td class="border p-2 font-medium"><input type="text" v-model="item.nama" placeholder="Nama Mapel..." class="w-full border border-transparent hover:border-slate-300 rounded px-1.5 py-1 font-medium"></td>
                                         <td class="border p-2 text-center"><input type="number" min="0" max="100" v-model="item.nilai" class="w-16 border rounded p-1 text-center font-bold"></td>
                                         <td class="border p-2 space-y-1.5">
-                                            <textarea v-model="item.capaian1" rows="2" class="w-full border rounded p-1.5" placeholder="Capaian kompetensi yang telah dikuasai..."></textarea>
-                                            <textarea v-model="item.capaian2" rows="2" class="w-full border rounded p-1.5" placeholder="Capaian kompetensi yang perlu bimbingan..."></textarea>
+                                            <div v-if="getTpList(selectedSemesterRapor, item.keyMapel || item.nama).length > 0" class="bg-blue-50/60 border border-blue-200 rounded p-2 space-y-1">
+                                                <div class="flex items-center justify-between text-[11px] font-semibold text-blue-900">
+                                                    <span>Pilih Maks. 2 TP untuk Deskripsi Rapor:</span>
+                                                    <span>{{ (item.selectedTpIds || []).length }}/2 dipilih</span>
+                                                </div>
+                                                <div class="flex flex-wrap gap-1.5">
+                                                    <label v-for="tp in getTpList(selectedSemesterRapor, item.keyMapel || item.nama)" :key="tp.id" :title="tp.deskripsi" class="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] cursor-pointer select-none" :class="(item.selectedTpIds || []).includes(tp.id) ? 'bg-blue-900 text-white border-blue-900 font-semibold' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'">
+                                                        <input type="checkbox" class="hidden" :checked="(item.selectedTpIds || []).includes(tp.id)" @change="toggleTpRapor(item, tp)">
+                                                        <span>{{ tp.kode }}</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <textarea v-model="item.capaian1" rows="2" class="w-full border rounded p-1.5" placeholder="Capaian kompetensi 1 (TP terpilih 1)..."></textarea>
+                                            <textarea v-model="item.capaian2" rows="2" class="w-full border rounded p-1.5" placeholder="Capaian kompetensi 2 (TP terpilih 2)..."></textarea>
                                         </td>
                                         <td class="border p-2 text-center"><button @click="currentRaporSem.mapel.splice(idx, 1)" class="text-red-600 hover:underline font-semibold">Hapus</button></td>
                                     </tr>
@@ -1535,6 +1625,8 @@
                     'Matematika', 'IPA', 'IPS', 'Bahasa Inggris', 'PJOK', 'Seni Budaya',
                     'PKPBI', 'Bahasa Jawa', 'Keterampilan', 'Kokurikuler', 'Pramuka'
                 ];
+                const mapelGuruMapel = ['Pendidikan Agama dan Budi Pekerti', 'PJOK'];
+                const daftarMapelGuruKelas = daftarMapel.filter(m => !mapelGuruMapel.includes(m));
                 return {
                     authUser: null,
                     authReady: false,
@@ -1560,8 +1652,9 @@
                     sidebarOpen: false,
                     navTabs: [
                         { key: 'absensi_harian', label: 'Presensi Harian' },
-                        { key: 'jurnal_input', label: 'Jurnal Mengajar' },
+                        { key: 'input_tp', label: 'Input TP' },
                         { key: 'jadwal_pelajaran', label: 'Jadwal Pelajaran' },
+                        { key: 'jurnal_input', label: 'Jurnal Mengajar' },
                         { key: 'rekap_absensi', label: 'Rekap Presensi' },
                         { key: 'rekap_jurnal', label: 'Rekap Jurnal' },
                         { key: 'input_nilai', label: 'Input Nilai' },
@@ -1594,15 +1687,21 @@
                     selectedMonthJurnal: month,
                     selectedMapelJurnal: 'SEMUA',
                     selectedSemesterNilai: '2',
-                    selectedMapelNilai: daftarMapel[0],
+                    selectedMapelNilai: daftarMapelGuruKelas[0],
+                    selectedSemesterTp: '2',
+                    selectedMapelTp: daftarMapelGuruKelas[0],
                     mapelTambahan: '',
                     selectedMapelByDate: {},
                     muridData: [],
                     formSiswa: { id: null, nama: '', nis: '', nisn: '', isEdit: false },
                     daftarMapel,
+                    daftarMapelGuruKelas,
                     absensiData: {},
                     jurnalData: {},
                     nilaiData: {},
+                    tpData: {},
+                    showTpPanel: true,
+                    newTpText: '',
                     raporData: {},
                     selectedSiswaRaporId: '',
                     selectedSemesterRapor: '2',
@@ -1670,7 +1769,7 @@
                 setInterval(() => {
                     this.quoteIndex = (this.quoteIndex + 1) % this.teacherQuotes.length;
                 }, 7000);
-                const syncKeys = ['muridData', 'raporData', 'raporSekolah', 'nilaiData', 'absensiData', 'jurnalData', 'jadwalPelajaran', 'selectedMapelByDate'];
+                const syncKeys = ['muridData', 'raporData', 'raporSekolah', 'nilaiData', 'tpData', 'absensiData', 'jurnalData', 'jadwalPelajaran', 'selectedMapelByDate'];
                 syncKeys.forEach((key) => {
                     this.$watch(key, () => {
                         if (!this._skipCloudSync && this.authUser && !this.isAdminUser) {
@@ -2615,6 +2714,7 @@
                     this.absensiData = get('absensiData', {});
                     this.jurnalData = get('jurnalData', {});
                     this.nilaiData = get('nilaiData', {});
+                    this.tpData = get('tpData', {});
                     this.selectedMapelByDate = get('selectedMapelByDate', {});
                     this.muridData = get('muridData', []);
                     this.raporData = get('raporData', {});
@@ -2678,8 +2778,16 @@
                 },
                 hitungRataUH(id) {
                     const n = this.getNilai(id);
+                    const tps = this.getTpList(this.selectedSemesterNilai, this.selectedMapelNilai);
                     let sum = 0, count = 0;
-                    ['uh1', 'uh2', 'uh3', 'uh4', 'uh5'].forEach(k => { if (n[k] !== '' && n[k] != null) { sum += parseFloat(n[k]); count++; } });
+                    if (tps.length > 0) {
+                        tps.forEach(tp => {
+                            const v = n.tpNilai ? n.tpNilai[tp.id] : '';
+                            if (v !== '' && v != null) { sum += parseFloat(v); count++; }
+                        });
+                    } else {
+                        ['uh1', 'uh2', 'uh3', 'uh4', 'uh5'].forEach(k => { if (n[k] !== '' && n[k] != null) { sum += parseFloat(n[k]); count++; } });
+                    }
                     return count === 0 ? '-' : Math.round(sum / count);
                 },
                 hitungNilaiAkhir(id) {
@@ -2786,13 +2894,70 @@
                     if (!this.nilaiData[this.selectedSemesterNilai]) this.nilaiData[this.selectedSemesterNilai] = {};
                     if (!this.nilaiData[this.selectedSemesterNilai][this.selectedMapelNilai]) this.nilaiData[this.selectedSemesterNilai][this.selectedMapelNilai] = {};
                     if (!this.nilaiData[this.selectedSemesterNilai][this.selectedMapelNilai][muridId]) {
-                        this.nilaiData[this.selectedSemesterNilai][this.selectedMapelNilai][muridId] = { uh1: '', uh2: '', uh3: '', uh4: '', uh5: '', sts: '', sas: '', asaj: '' };
+                        this.nilaiData[this.selectedSemesterNilai][this.selectedMapelNilai][muridId] = { uh1: '', uh2: '', uh3: '', uh4: '', uh5: '', sts: '', sas: '', asaj: '', tpNilai: {} };
                     }
-                    return this.nilaiData[this.selectedSemesterNilai][this.selectedMapelNilai][muridId];
+                    const rec = this.nilaiData[this.selectedSemesterNilai][this.selectedMapelNilai][muridId];
+                    if (!rec.tpNilai) rec.tpNilai = {};
+                    return rec;
                 },
                 simpanNilai() {
                     localStorage.setItem(this.getStorageKey('nilaiData'), JSON.stringify(this.nilaiData));
                     this.showToast('Nilai berhasil disimpan!', 'success');
+                },
+                getSemesterByDate(dateStr) {
+                    if (!dateStr) return '2';
+                    const m = Number(dateStr.split('-')[1] || 0);
+                    return (m >= 7 && m <= 12) ? '1' : '2';
+                },
+                getTpList(sem, mapel) {
+                    if (!sem || !mapel) return [];
+                    if (!this.tpData[sem]) this.tpData[sem] = {};
+                    if (!this.tpData[sem][mapel]) this.tpData[sem][mapel] = [];
+                    return this.tpData[sem][mapel];
+                },
+                tambahTp(sem, mapel) {
+                    const list = this.getTpList(sem, mapel);
+                    if (list.length >= 12) {
+                        this.showToast('Maksimal 12 TP per semester untuk setiap mapel!', 'error');
+                        return;
+                    }
+                    const text = (this.newTpText || '').trim();
+                    if (!text) {
+                        this.showToast('Isi deskripsi TP terlebih dahulu.', 'error');
+                        return;
+                    }
+                    const nextNum = list.length + 1;
+                    list.push({ id: 'tp_' + Date.now() + '_' + nextNum, kode: 'TP ' + nextNum, deskripsi: text });
+                    this.newTpText = '';
+                    this.simpanTpData(false);
+                    this.showToast('TP berhasil ditambahkan!', 'success');
+                },
+                hapusTp(sem, mapel, idx) {
+                    const list = this.getTpList(sem, mapel);
+                    list.splice(idx, 1);
+                    list.forEach((tp, i) => { tp.kode = 'TP ' + (i + 1); });
+                    this.simpanTpData(false);
+                },
+                simpanTpData(show = true) {
+                    localStorage.setItem(this.getStorageKey('tpData'), JSON.stringify(this.tpData));
+                    if (show) this.showToast('Daftar TP disimpan!', 'success');
+                },
+                toggleTpRapor(item, tp) {
+                    if (!Array.isArray(item.selectedTpIds)) item.selectedTpIds = [];
+                    const idx = item.selectedTpIds.indexOf(tp.id);
+                    if (idx > -1) {
+                        item.selectedTpIds.splice(idx, 1);
+                    } else {
+                        if (item.selectedTpIds.length >= 2) {
+                            this.showToast('Maksimal 2 TP yang dapat ditampilkan di rapor!', 'error');
+                            return;
+                        }
+                        item.selectedTpIds.push(tp.id);
+                    }
+                    const tps = this.getTpList(this.selectedSemesterRapor, item.keyMapel || item.nama);
+                    const selected = item.selectedTpIds.map(id => tps.find(t => t.id === id)).filter(Boolean);
+                    item.capaian1 = selected[0] ? selected[0].deskripsi : '';
+                    item.capaian2 = selected[1] ? selected[1].deskripsi : '';
                 },
                 simpanProfil(show) {
                     localStorage.setItem(this.getStorageKey('profilGuru'), JSON.stringify(this.profilGuru));
@@ -2832,10 +2997,19 @@
                     const sem = this.selectedSemesterRapor;
                     const semNilai = this.nilaiData[sem] || {};
                     this.currentRaporSem.mapel.forEach(item => {
-                        const rec = semNilai[item.keyMapel]?.[id];
+                        const mapelKey = item.keyMapel || item.nama;
+                        const rec = semNilai[mapelKey]?.[id];
                         if (!rec) return;
+                        const tps = this.getTpList(sem, mapelKey);
                         let uhSum = 0, uhCount = 0;
-                        ['uh1', 'uh2', 'uh3', 'uh4', 'uh5'].forEach(k => { if (rec[k] !== '' && rec[k] != null) { uhSum += parseFloat(rec[k]); uhCount++; } });
+                        if (tps.length > 0 && rec.tpNilai) {
+                            tps.forEach(tp => {
+                                const v = rec.tpNilai[tp.id];
+                                if (v !== '' && v != null) { uhSum += parseFloat(v); uhCount++; }
+                            });
+                        } else {
+                            ['uh1', 'uh2', 'uh3', 'uh4', 'uh5'].forEach(k => { if (rec[k] !== '' && rec[k] != null) { uhSum += parseFloat(rec[k]); uhCount++; } });
+                        }
                         let total = 0, div = 0;
                         if (uhCount > 0) { total += Math.round(uhSum / uhCount); div++; }
                         if (rec.sts !== '' && rec.sts != null) { total += parseFloat(rec.sts); div++; }
