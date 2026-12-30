@@ -328,9 +328,12 @@
                                     <td class="px-4 py-3 text-slate-600">{{ g.email }}</td>
                                     <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">{{ g.muridData.length }} Siswa</span></td>
                                     <td class="px-4 py-3 text-slate-500">{{ g.updatedAt ? new Date(g.updatedAt).toLocaleString('id-ID') : '-' }}</td>
-                                    <td class="px-4 py-3 text-right">
+                                    <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                                         <button @click="adminSelectGuru(g)" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold transition">
                                             Kelola Siswa
+                                        </button>
+                                        <button @click="adminHapusAkunGuru(g)" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold transition">
+                                            Hapus Akun
                                         </button>
                                     </td>
                                 </tr>
@@ -2233,6 +2236,26 @@
                     } catch (err) {
                         console.error('Admin load error:', err);
                         this.showToast('Gagal memuat rekap guru: ' + (err.message || err), 'error');
+                    } finally {
+                        this.adminLoading = false;
+                    }
+                },
+                async adminHapusAkunGuru(g) {
+                    if (!firestoreDb || !this.isAdminUser || !g || !g.uid) return;
+                    const ok = confirm(`Yakin ingin menghapus data akun guru "${g.username}" (${g.email})?\n\nSemua data siswa & rapor guru ini di Firestore akan dihapus.\n(Catatan: Untuk memblokir login sepenuhnya, hapus juga user-nya di Firebase Console → Authentication).`);
+                    if (!ok) return;
+                    this.adminLoading = true;
+                    try {
+                        await firestoreDb.collection('guru').doc(g.uid).collection('data').doc('utama').delete();
+                        await firestoreDb.collection('guru').doc(g.uid).delete();
+                        this.adminGuruList = (this.adminGuruList || []).filter(x => x.uid !== g.uid);
+                        if (this.adminSelectedGuru && this.adminSelectedGuru.uid === g.uid) {
+                            this.adminSelectedGuru = null;
+                        }
+                        this.showToast(`Data akun guru "${g.username}" berhasil dihapus.`, 'success');
+                    } catch (err) {
+                        console.error('Hapus akun guru error:', err);
+                        this.showToast('Gagal menghapus akun guru: ' + (err.message || err), 'error');
                     } finally {
                         this.adminLoading = false;
                     }
