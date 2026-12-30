@@ -801,7 +801,21 @@
 
                 <!-- TAB 7: RAPOR SISWA (FORMAT RESMI A4) -->
                 <div v-if="activeTab === 'rapor'" class="space-y-6">
-                    <div class="no-print bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="no-print bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                        <div class="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-200">
+                            <button @click="showRaporProfil = !showRaporProfil" :class="showRaporProfil ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100' : 'bg-amber-500 text-white border-amber-500 hover:bg-amber-600'" class="border text-xs font-semibold px-3 py-2 rounded-lg transition">
+                                {{ showRaporProfil ? 'Sembunyikan Profil' : 'Tampilkan Profil' }}
+                            </button>
+                            <button @click="showRaporMutasi = !showRaporMutasi" :class="showRaporMutasi ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'" class="border text-xs font-semibold px-3 py-2 rounded-lg transition">
+                                {{ showRaporMutasi ? 'Sembunyikan Mutasi' : 'Tampilkan Mutasi' }}
+                            </button>
+                            <button @click="bukaModalUploadRapor" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">Upload Nilai</button>
+                            <button @click="sinkronRaporSiswa" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">Sinkron Nilai &amp; Presensi</button>
+                            <button @click="simpanRapor(true)" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">Simpan</button>
+                            <button @click="simpanRaporPdf" :disabled="isExportingPdf" class="bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">{{ isExportingPdf ? 'Menyusun PDF...' : 'Simpan PDF' }}</button>
+                            <button @click="cetakRapor" :disabled="isPreparingPrint" class="bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">{{ isPreparingPrint ? 'Menyiapkan Cetak...' : 'Cetak' }}</button>
+                            <button @click="hapusSemuaDataRapor" class="bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 text-xs font-semibold px-3 py-2 rounded-lg transition ml-auto">Hapus Semua Rapor</button>
+                        </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <select v-model="selectedSiswaRaporId" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold">
                                 <option value="">-- Pilih Siswa --</option>
@@ -821,14 +835,6 @@
                                 <button @click="raporViewMode = 'input'" :class="raporViewMode === 'input' ? 'bg-blue-900 text-white' : 'text-slate-700'" class="px-3 py-1.5 rounded-md text-xs font-semibold">Form Input</button>
                                 <button @click="raporViewMode = 'preview'" :class="raporViewMode === 'preview' ? 'bg-blue-900 text-white' : 'text-slate-700'" class="px-3 py-1.5 rounded-md text-xs font-semibold">Preview Cetak A4</button>
                             </div>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button @click="bukaModalUploadRapor" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Upload Nilai</button>
-                            <button @click="sinkronRaporSiswa" class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-semibold px-3 py-2 rounded-lg">Sinkron Nilai &amp; Presensi</button>
-                            <button @click="simpanRapor(true)" class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Simpan</button>
-                            <button @click="simpanRaporPdf" :disabled="isExportingPdf" class="bg-red-700 hover:bg-red-800 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg">{{ isExportingPdf ? 'Menyusun PDF...' : 'Simpan PDF' }}</button>
-                            <button @click="cetakRapor" :disabled="isPreparingPrint" class="bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg">{{ isPreparingPrint ? 'Menyiapkan Cetak...' : 'Cetak' }}</button>
-                            <button @click="hapusSemuaDataRapor" class="bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Hapus Semua Rapor</button>
                         </div>
                     </div>
 
@@ -943,6 +949,33 @@
                                 </div>
                             </div>
                         </div>
+
+                        <div v-if="currentRaporBundle.mutasi" class="border border-slate-200 rounded-xl p-5 space-y-3 text-xs">
+                            <div class="flex items-center justify-between border-b pb-2">
+                                <h3 class="font-bold text-slate-900 text-sm">5. Keterangan Pindah Sekolah (Mutasi)</h3>
+                                <span class="text-[11px] text-slate-500">Aktifkan tombol "Tampilkan Mutasi" di atas untuk mencetak halaman mutasi</span>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block font-semibold text-slate-600 mb-1">Tanggal Mutasi / Keluar</label>
+                                    <input type="text" v-model="currentRaporBundle.mutasi.tanggal" placeholder="Misal: 19 Juni 2026" class="w-full border border-slate-300 rounded p-2">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-600 mb-1">Kelas yang Ditinggalkan</label>
+                                    <input type="text" v-model="currentRaporBundle.mutasi.kelas" :placeholder="raporSekolah.kelas || 'VIII B'" class="w-full border border-slate-300 rounded p-2">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-600 mb-1">Sebab Mutasi</label>
+                                    <input type="text" list="mutasi-sebab-list" v-model="currentRaporBundle.mutasi.sebab" placeholder="Lulus / Pindah ke luar kota / dll" class="w-full border border-slate-300 rounded p-2">
+                                    <datalist id="mutasi-sebab-list">
+                                        <option value="Lulus"></option>
+                                        <option value="Pindah ke luar kota"></option>
+                                        <option value="Pindah mengikuti orang tua"></option>
+                                        <option value="Mengundurkan diri"></option>
+                                    </datalist>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- MODE PREVIEW CETAK RESMI A4 (MARGIN SERAGAM 15MM, RATA KIRI-KANAN 180MM) -->
@@ -973,7 +1006,7 @@
                         </div>
 
                         <!-- HALAMAN 2: IDENTITAS SEKOLAH (1 HALAMAN A4 TERSENDIRI) -->
-                        <div class="rapor-sheet-wrap page-break-before">
+                        <div v-if="showRaporProfil" class="rapor-sheet-wrap page-break-before">
                             <div class="rapor-page min-h-[296mm] text-[12px] leading-relaxed">
                                 <div class="text-center font-bold text-[15px] uppercase leading-relaxed mt-4 mb-10">RAPOR<br>PESERTA DIDIK<br><span class="whitespace-pre-line">{{ raporSekolah.jenjangLabel }}</span></div>
                                 <table class="w-full table-fixed text-[12px]">
@@ -994,7 +1027,7 @@
                         </div>
 
                         <!-- HALAMAN 3: IDENTITAS PESERTA DIDIK (1 HALAMAN A4 TERSENDIRI) -->
-                        <div class="rapor-sheet-wrap page-break-before">
+                        <div v-if="showRaporProfil" class="rapor-sheet-wrap page-break-before">
                             <div class="rapor-page min-h-[296mm] text-[13.5px] leading-[1.45]">
                                 <h2 class="text-center font-bold text-[15px] uppercase mb-5">IDENTITAS PESERTA DIDIK</h2>
                                 <table class="w-full table-fixed text-[13.5px]">
@@ -1166,6 +1199,104 @@
                                     </div>
                                 </div>
                                 </div>
+                            </div>
+                        </div>
+
+                        <!-- HALAMAN MUTASI 1: KETERANGAN PINDAH SEKOLAH (KELUAR) -->
+                        <div v-if="showRaporMutasi" class="rapor-sheet-wrap page-break-before">
+                            <div class="rapor-page min-h-[296mm] text-[13px] leading-snug">
+                                <div class="text-center font-bold text-[15px] uppercase mb-1">KETERANGAN PINDAH SEKOLAH</div>
+                                <div class="text-center font-bold text-[14px] uppercase mb-5">NAMA PESERTA DIDIK : {{ currentRaporBundle.identitas.nama || '........................................' }}</div>
+                                <p class="text-[12.5px] mb-1">Diisi oleh sekolah lama</p>
+                                <table class="w-full table-fixed border-collapse border border-black text-[12.5px]">
+                                    <thead>
+                                        <tr class="font-bold text-center">
+                                            <th colspan="4" class="border border-black py-1.5 uppercase">KELUAR</th>
+                                        </tr>
+                                        <tr class="font-semibold text-center">
+                                            <th class="border border-black px-2 py-2 w-[16%]">Tanggal</th>
+                                            <th class="border border-black px-2 py-2 w-[16%]">Kelas yang<br>ditinggalkan</th>
+                                            <th class="border border-black px-2 py-2 w-[22%]">Sebab<br>Mutasi</th>
+                                            <th class="border border-black px-2 py-2 w-[46%]">Tanda Tangan Kepala Sekolah<br>dan Tanda Tangan Orangtua/Wali</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="border border-black px-2 py-4 text-center align-top">{{ currentRaporBundle.mutasi?.tanggal || '' }}</td>
+                                            <td class="border border-black px-2 py-4 text-center align-top">{{ currentRaporBundle.mutasi?.kelas || '' }}</td>
+                                            <td class="border border-black px-2 py-4 text-center align-top">{{ currentRaporBundle.mutasi?.sebab || '' }}</td>
+                                            <td class="border border-black px-4 pt-4 pb-8 text-center align-top">
+                                                <p>{{ (raporSekolah.kabupaten || 'Pemalang') + ', ' + (currentRaporBundle.mutasi?.tanggal || '.................................') }}</p>
+                                                <p>Kepala Sekolah</p>
+                                                <div class="h-16"></div>
+                                                <p class="font-bold underline">{{ raporSekolah.kepalaSekolah || '..............................................' }}</p>
+                                                <p class="tabular-nums">NIP. {{ raporSekolah.nipKepalaSekolah || '..............................' }}</p>
+                                                <div class="h-5"></div>
+                                                <p>Orangtua/Wali</p>
+                                                <div class="h-16"></div>
+                                                <p>...............................................</p>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="border border-black px-2 py-4 text-center align-top"></td>
+                                            <td class="border border-black px-2 py-4 text-center align-top"></td>
+                                            <td class="border border-black px-2 py-4 text-center align-top"></td>
+                                            <td class="border border-black px-4 pt-4 pb-8 text-center align-top">
+                                                <p class="font-semibold">Tanda Tangan Kepala Sekolah<br>dan Tanda Tangan Orangtua/Wali</p>
+                                                <div class="h-3"></div>
+                                                <p>{{ (raporSekolah.kabupaten || 'Pemalang') }}, .................................</p>
+                                                <p>Kepala Sekolah</p>
+                                                <div class="h-16"></div>
+                                                <p>..............................................</p>
+                                                <p>NIP. ..............................</p>
+                                                <div class="h-5"></div>
+                                                <p>Orangtua/Wali</p>
+                                                <div class="h-16"></div>
+                                                <p>...............................................</p>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- HALAMAN MUTASI 2: KETERANGAN PINDAH SEKOLAH (MASUK) -->
+                        <div v-if="showRaporMutasi" class="rapor-sheet-wrap page-break-before">
+                            <div class="rapor-page min-h-[296mm] text-[13px] leading-snug">
+                                <div class="text-center font-bold text-[15px] uppercase mb-1">KETERANGAN PINDAH SEKOLAH</div>
+                                <div class="text-center font-bold text-[14px] uppercase mb-5">NAMA PESERTA DIDIK : {{ currentRaporBundle.identitas.nama || '........................................' }}</div>
+                                <p class="text-[12.5px] mb-1">Diisi oleh sekolah yang Baru</p>
+                                <table class="w-full table-fixed border-collapse border border-black text-[12.5px]">
+                                    <thead>
+                                        <tr class="font-bold text-center">
+                                            <th colspan="3" class="border border-black py-1.5 uppercase">MASUK</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template v-for="n in 3" :key="'masuk-' + n">
+                                            <tr>
+                                                <td class="border border-black px-2 py-2 w-[7%] text-center align-top">No</td>
+                                                <td class="border border-black px-3 py-2 w-[48%] align-top space-y-2.5">
+                                                    <div class="flex"><span class="w-40">1. Nomor Induk</span><span>:</span></div>
+                                                    <div class="flex"><span class="w-40">2. Nama Sekolah</span><span>:</span></div>
+                                                    <div>
+                                                        <div class="flex"><span class="w-40">3. Masuk di Sekolah ini</span><span>:</span></div>
+                                                        <div class="flex pl-4 mt-1.5"><span class="w-36">a. Tanggal</span><span>:</span></div>
+                                                        <div class="flex pl-4 mt-1.5"><span class="w-36">b. di Kelas</span><span>:</span></div>
+                                                    </div>
+                                                    <div class="flex"><span class="w-40">4. Tahun Pelajaran</span><span>:</span></div>
+                                                </td>
+                                                <td class="border border-black px-4 py-2 w-[45%] text-center align-top">
+                                                    <p>...........................................</p>
+                                                    <p>Kepala Sekolah</p>
+                                                    <div class="h-20"></div>
+                                                    <p>(...........................................)</p>
+                                                    <p>NIP. ......................................</p>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
@@ -1607,6 +1738,8 @@
                     selectedSiswaRaporId: '',
                     selectedSemesterRapor: '2',
                     raporViewMode: 'preview',
+                    showRaporProfil: true,
+                    showRaporMutasi: false,
                     raporSekolah: {
                         namaSekolah: 'SLB NEGERI 2 PEMALANG',
                         jenjangLabel: 'SEKOLAH LUAR BIASA\nJENJANG SMPLB',
@@ -1772,22 +1905,33 @@
                         ketidakhadiran: { sakit: '0', ijin: '0', alpha: '0' },
                         keputusan: 'Naik ke Kelas IX (Sembilan)'
                     });
+                    const nisnNisFromSiswa = siswa.nisnNis || [siswa.nisn, siswa.nis].filter(Boolean).join(' / ');
+                    const ttlFromSiswa = [siswa.tempatLahir, siswa.tanggalLahir].filter(Boolean).join(', ');
+                    const jkFromSiswa = siswa.jk === 'L' ? 'Laki-laki' : (siswa.jk === 'P' ? 'Perempuan' : (siswa.jk || ''));
                     if (!this.raporData[siswa.id] || !this.raporData[siswa.id].semesters) {
-                        const nisnNis = [siswa.nisn, siswa.nis].filter(Boolean).join(' / ');
                         this.raporData[siswa.id] = {
                             identitas: {
-                                nama: siswa.nama || '', nisn: siswa.nisn || '', nisnNis,
-                                ttl: '', jk: '', agama: 'Islam', pendidikanSebelumnya: 'SDLB', alamat: '',
-                                namaAyah: '', namaIbu: '', pekerjaanAyah: '', pekerjaanIbu: '',
+                                nama: siswa.nama || '', nisn: siswa.nisn || '', nisnNis: nisnNisFromSiswa,
+                                ttl: ttlFromSiswa, jk: jkFromSiswa, agama: 'Islam', pendidikanSebelumnya: 'SDLB', alamat: siswa.alamat || '',
+                                namaAyah: siswa.namaAyah || '', namaIbu: siswa.namaIbu || '', pekerjaanAyah: '', pekerjaanIbu: '',
                                 alamatOrtuJalan: '', alamatOrtuKel: '', alamatOrtuKec: '', alamatOrtuKab: 'Pemalang', alamatOrtuProv: 'Jawa Tengah',
                                 namaWali: '', pekerjaanWali: '', alamatWali: '',
                                 tempatDiterima: this.raporSekolah.tempatTanggalIdentitas.split(',')[0]?.trim() || 'Pemalang',
                                 tanggalDiterima: this.raporSekolah.tanggalAwalMasuk || '14 Juli 2025'
                             },
+                            mutasi: { tanggal: '', kelas: '', sebab: '' },
                             semesters: { '1': makeSem(), '2': makeSem() }
                         };
                     } else {
                         const idObj = this.raporData[siswa.id].identitas || (this.raporData[siswa.id].identitas = {});
+                        if (!this.raporData[siswa.id].mutasi) this.raporData[siswa.id].mutasi = { tanggal: '', kelas: '', sebab: '' };
+                        if (!idObj.nama && siswa.nama) idObj.nama = siswa.nama;
+                        if (!idObj.nisnNis && nisnNisFromSiswa) idObj.nisnNis = nisnNisFromSiswa;
+                        if (!idObj.ttl && ttlFromSiswa) idObj.ttl = ttlFromSiswa;
+                        if (!idObj.jk && jkFromSiswa) idObj.jk = jkFromSiswa;
+                        if (!idObj.alamat && siswa.alamat) idObj.alamat = siswa.alamat;
+                        if (!idObj.namaAyah && siswa.namaAyah) idObj.namaAyah = siswa.namaAyah;
+                        if (!idObj.namaIbu && siswa.namaIbu) idObj.namaIbu = siswa.namaIbu;
                         if (idObj.tempatDiterima === undefined) idObj.tempatDiterima = this.raporSekolah.tempatTanggalIdentitas.split(',')[0]?.trim() || 'Pemalang';
                         if (idObj.tanggalDiterima === undefined) idObj.tanggalDiterima = this.raporSekolah.tanggalAwalMasuk || '14 Juli 2025';
                     }
